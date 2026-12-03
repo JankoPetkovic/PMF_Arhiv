@@ -19,22 +19,55 @@ export default class ServisKorisnika {
 
     static async verifikujKorisnika(korisnickiMejl){
         try{
-            const odgovor = await axios.post('/posalji-verifikaciju', {
-                mejl:korisnickiMejl});
-            prikaziToastNotifikaciju('Poslat mejl za verifikaciju', TipToastNotifikacije.Info);
+            await axios.post('/posalji-verifikaciju', { mejl: korisnickiMejl });
+            prikaziToastNotifikaciju('Kod za verifikaciju je poslat na mejl', TipToastNotifikacije.Info);
+            return true;
         } catch (greska) {
-            prikaziToastNotifikaciju('Greska pri slanju mejla za verifikacije', TipToastNotifikacije.Greska);
-            console.error('Greska pri slanju mejla za verifikacije', greska);
+            const poruka = greska.response?.status === 429
+                ? greska.response.data.message
+                : 'Greska pri slanju koda za verifikaciju';
+            prikaziToastNotifikaciju(poruka, TipToastNotifikacije.Greska);
+            console.error('Greska pri slanju koda za verifikaciju', greska);
+            return false;
         }
+    }
+
+    /**
+     * Potvrda verifikacije kodom iz mejla. Vraca status verifikacije.
+     */
+    static async potvrdiVerifikaciju(korisnickiMejl, kod){
+        const odgovor = await axios.post('/potvrdi-verifikaciju', {
+            mejl: korisnickiMejl,
+            kod,
+        }, { withCredentials: true });
+        return odgovor.data;
+    }
+
+    /**
+     * Potvrda koda za reset sifre. Vraca jednokratni token za poslednji korak.
+     */
+    static async potvrdiKodZaReset(email, kod){
+        const odgovor = await axios.post('/potvrdi-kod-reset', { email, kod }, { withCredentials: true });
+        return odgovor.data.token;
+    }
+
+    static async postaviNovuSifru(email, token, sifra, sifraPotvrda){
+        const odgovor = await axios.post('/reset-sifre', {
+            email,
+            token,
+            sifra,
+            sifra_potvrda: sifraPotvrda,
+        }, { withCredentials: true });
+        return odgovor.data;
     }
 
     static async zatraziResetSifre(email) {
         try {
             const odgovor = await axios.post('/zatrazi-reset-sifre', { email }, { withCredentials: true });
-            prikaziToastNotifikaciju("Email za promenu lozinke je poslat!", TipToastNotifikacije.Uspesno);
+            prikaziToastNotifikaciju("Kod za promenu lozinke je poslat na mejl!", TipToastNotifikacije.Uspesno);
             return odgovor.data;
         } catch (greska) {
-            prikaziToastNotifikaciju("Greška pri slanju emaila za promenu lozinke.", TipToastNotifikacije.Greska);
+            prikaziToastNotifikaciju(greska.response?.status === 429 ? greska.response.data.message : "Greška pri slanju emaila za promenu lozinke.", TipToastNotifikacije.Greska);
             throw greska;
         }
     }

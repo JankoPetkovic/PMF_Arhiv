@@ -5,10 +5,14 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Carbon;
+
+use App\Support\KodZaPotvrdu;
 
 use App\Http\Controllers\Controller;
 use App\Models\Korisnik;
@@ -160,36 +164,109 @@ class KontrolerKorisnika extends Controller
     }
 
     public function posaljiVerifikaciju(Request $zahtev){
+        $zahtev->validate(['mejl' => 'required|email']);
+
         $korisnickiMejl = $zahtev->input('mejl');
-        $korisnik = Korisnik::where('email', $korisnickiMejl)->first();
-        if($korisnik){
-            $korisnik->posaljiVerifikaciju(); 
-        } else {
-            $noviKorisnik = new Korisnik();
-            $noviKorisnik->email = $korisnickiMejl;
-            $noviKorisnik->save();
-            $noviKorisnik->posaljiVerifikaciju(); 
+
+        // Ogranicenje na 5 kodova na sat po mejlu i po IP adresi.
+        $kljucOgranicenja = 'verifikacija-kod:' . Str::lower($korisnickiMejl) . '|' . $zahtev->ip();
+
+        if (RateLimiter::tooManyAttempts($kljucOgranicenja, 5)) {
+            return response()->json([
+                'message' => 'Previše zahteva. Pokušajte ponovo za ' .
+                    ceil(RateLimiter::availableIn($kljucOgranicenja) / 60) . ' minuta.',
+            ], 429);
         }
-        return response()->noContent();
+
+        RateLimiter::hit($kljucOgranicenja, 3600);
+
+        $korisnik = Korisnik::where('email', $korisnickiMejl)->first();
+
+        if(!$korisnik){
+            $korisnik = new Korisnik();
+            $korisnik->email = $korisnickiMejl;
+            $korisnik->save();
+        }
+
+        if (!$korisnik->posaljiVerifikaciju()) {
+            return response()->json(['message' => 'Greška pri slanju emaila.'], 500);
+        }
+
+        return response()->json(['message' => 'Kod je poslat.'], 200);
     }
 
-    public function obradiVerifikaciju($id){
-        if (!request()->hasValidSignature()) {
-            return redirect()->route('home')->with('error', 'Link nije validan ili je istekao.');
+    /**
+     * Korisnik unosi kod koji mu je stigao mejlom umesto da klikne na link.
+     */
+    public function potvrdiVerifikaciju(Request $zahtev){
+        $zahtev->validate([
+            'mejl' => 'required|email',
+            'kod' => 'required|string',
+        ]);
+
+        $kljucOgranicenja = 'verifikacija-provera:' . $zahtev->ip();
+
+        if (RateLimiter::tooManyAttempts($kljucOgranicenja, 20)) {
+            return response()->json(['message' => 'Previše pokušaja. Sačekajte malo.'], 429);
         }
 
-        $korisnik = Korisnik::findOrFail($id);
+        RateLimiter::hit($kljucOgranicenja, 600);
+
+        $zapis = DB::table('verifikacioni_kodovi')->where('email', $zahtev->mejl)->first();
+
+        if (!$zapis) {
+            return response()->json(['message' => 'Kod nije validan.'], 422);
+        }
+
+        if (Carbon::parse($zapis->created_at)->addMinutes(KodZaPotvrdu::TRAJANJE_MINUTA)->isPast()) {
+            DB::table('verifikacioni_kodovi')->where('email', $zahtev->mejl)->delete();
+
+            return response()->json(['message' => 'Kod je istekao. Zatražite novi.'], 422);
+        }
+
+        if (!KodZaPotvrdu::odgovara($zapis->kod, KodZaPotvrdu::normalizuj($zahtev->kod))) {
+            $pokusaji = $zapis->pokusaji + 1;
+
+            if ($pokusaji >= KodZaPotvrdu::MAKS_POKUSAJA) {
+                DB::table('verifikacioni_kodovi')->where('email', $zahtev->mejl)->delete();
+                Log::warning('Verifikacioni kod poništen zbog previše pogrešnih unosa', [
+                    'email' => $zahtev->mejl,
+                ]);
+
+                return response()->json([
+                    'message' => 'Previše pogrešnih pokušaja. Zatražite novi kod.',
+                ], 422);
+            }
+
+            DB::table('verifikacioni_kodovi')
+                ->where('email', $zahtev->mejl)
+                ->update(['pokusaji' => $pokusaji]);
+
+            return response()->json([
+                'message' => 'Kod nije tačan. Preostalo pokušaja: ' .
+                    (KodZaPotvrdu::MAKS_POKUSAJA - $pokusaji) . '.',
+            ], 422);
+        }
+
+        $korisnik = Korisnik::where('email', $zahtev->mejl)->first();
+
+        if (!$korisnik) {
+            return response()->json(['message' => 'Korisnik nije pronađen.'], 404);
+        }
+
+        DB::table('verifikacioni_kodovi')->where('email', $zahtev->mejl)->delete();
 
         $korisnik->azurirajKorisnika(['datum_verifikacije' => Carbon::now()]);
 
         $statusVerifikacije = $korisnik->statusVerifikacije();
 
-        if($statusVerifikacije['verifikovan']){
-            $korisnik->zabeleziAkcijuKorisnika('Verifikacija', 'Korisnik je uspesno verifikovan.');
-            return redirect()->route('home')->with('success', "Korisnik uspesno verifikovan!");
-        } else {
-            return redirect()->route('home')->with('error', 'Greska pri verifikaciji');
+        if (!$statusVerifikacije['verifikovan']) {
+            return response()->json(['message' => 'Greška pri verifikaciji.'], 500);
         }
+
+        $korisnik->zabeleziAkcijuKorisnika('Verifikacija', 'Korisnik je uspesno verifikovan.');
+
+        return response()->json($statusVerifikacije, 200);
     }
 
     public function prijaviProblem(Request $zahtev){
@@ -229,41 +306,122 @@ class KontrolerKorisnika extends Controller
     {
         $zahtev->validate(['email' => 'required|email']);
 
+        // Ogranicenje na 5 zahteva na sat po mejlu i po IP adresi, da se
+        // tudje sanduce ne moze zatrpati kodovima.
+        $kljucOgranicenja = 'reset-kod:' . Str::lower($zahtev->email) . '|' . $zahtev->ip();
+
+        if (RateLimiter::tooManyAttempts($kljucOgranicenja, 5)) {
+            return response()->json([
+                'message' => 'Previše zahteva. Pokušajte ponovo za ' .
+                    ceil(RateLimiter::availableIn($kljucOgranicenja) / 60) . ' minuta.',
+            ], 429);
+        }
+
+        RateLimiter::hit($kljucOgranicenja, 3600);
+
         $korisnik = Korisnik::where('email', $zahtev->email)->first();
 
         // Uvek vraćamo isti odgovor bez obzira da li korisnik postoji (sprečava enumeraciju korisnika)
         if (!$korisnik) {
-            return response()->json(['message' => 'Ako nalog postoji, email je poslat.'], 200);
+            return response()->json(['message' => 'Ako nalog postoji, kod je poslat.'], 200);
         }
 
-        // Brisanje svih starih tokena za ovaj email
+        // Brisanje svih starih kodova za ovaj email
         DB::table('password_reset_tokens')->where('email', $zahtev->email)->delete();
 
-        $token = Str::random(64);
+        $kod = KodZaPotvrdu::generisi();
 
         DB::table('password_reset_tokens')->insert([
             'email' => $zahtev->email,
-            'token' => hash('sha256', $token),
+            'token' => KodZaPotvrdu::hesiraj($kod),
+            'pokusaji' => 0,
+            'potvrdjen' => false,
             'created_at' => Carbon::now(),
         ]);
 
-        $resetUrl = url('/reset-sifre/' . $token . '?email=' . urlencode($zahtev->email));
-
         try {
-            Mail::to($zahtev->email)->send(new ResetSifre($zahtev->email, $resetUrl));
+            Mail::to($zahtev->email)->send(new ResetSifre($zahtev->email, $kod));
+            Log::info('Reset kod predat SMTP serveru', ['email' => $zahtev->email]);
         } catch (\Exception $e) {
+            Log::error('Neuspelo slanje reset koda', [
+                'email' => $zahtev->email,
+                'greska' => $e->getMessage(),
+            ]);
+
             return response()->json(['message' => 'Greška pri slanju emaila.'], 500);
         }
 
-        return response()->json(['message' => 'Ako nalog postoji, email je poslat.'], 200);
+        return response()->json(['message' => 'Ako nalog postoji, kod je poslat.'], 200);
     }
 
-    public function prikaziFormResetSifre(Request $zahtev, string $token)
+    /**
+     * Drugi korak: korisnik unosi kod iz mejla. Na uspeh dobija jednokratni
+     * token kojim sme da postavi novu sifru, pa kod ne putuje dalje.
+     */
+    public function potvrdiKodZaReset(Request $zahtev)
     {
-        return Inertia::render('ResetSifre', [
-            'token' => $token,
-            'email' => $zahtev->query('email', ''),
+        $zahtev->validate([
+            'email' => 'required|email',
+            'kod' => 'required|string',
         ]);
+
+        $kljucOgranicenja = 'reset-provera:' . $zahtev->ip();
+
+        if (RateLimiter::tooManyAttempts($kljucOgranicenja, 20)) {
+            return response()->json(['message' => 'Previše pokušaja. Sačekajte malo.'], 429);
+        }
+
+        RateLimiter::hit($kljucOgranicenja, 600);
+
+        $zapis = DB::table('password_reset_tokens')->where('email', $zahtev->email)->first();
+
+        if (!$zapis || $zapis->potvrdjen) {
+            return response()->json(['message' => 'Kod nije validan.'], 422);
+        }
+
+        if (Carbon::parse($zapis->created_at)->addMinutes(KodZaPotvrdu::TRAJANJE_MINUTA)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $zahtev->email)->delete();
+
+            return response()->json(['message' => 'Kod je istekao. Zatražite novi.'], 422);
+        }
+
+        if (!KodZaPotvrdu::odgovara($zapis->token, KodZaPotvrdu::normalizuj($zahtev->kod))) {
+            $pokusaji = $zapis->pokusaji + 1;
+
+            if ($pokusaji >= KodZaPotvrdu::MAKS_POKUSAJA) {
+                DB::table('password_reset_tokens')->where('email', $zahtev->email)->delete();
+                Log::warning('Reset kod poništen zbog previše pogrešnih unosa', [
+                    'email' => $zahtev->email,
+                ]);
+
+                return response()->json([
+                    'message' => 'Previše pogrešnih pokušaja. Zatražite novi kod.',
+                ], 422);
+            }
+
+            DB::table('password_reset_tokens')
+                ->where('email', $zahtev->email)
+                ->update(['pokusaji' => $pokusaji]);
+
+            return response()->json([
+                'message' => 'Kod nije tačan. Preostalo pokušaja: ' .
+                    (KodZaPotvrdu::MAKS_POKUSAJA - $pokusaji) . '.',
+            ], 422);
+        }
+
+        // Kod je potrosen: zamenjuje ga jednokratni token za poslednji korak.
+        $token = Str::random(64);
+
+        DB::table('password_reset_tokens')
+            ->where('email', $zahtev->email)
+            ->update([
+                'token' => hash('sha256', $token),
+                'pokusaji' => 0,
+                'potvrdjen' => true,
+                'created_at' => Carbon::now(),
+            ]);
+
+        return response()->json(['token' => $token], 200);
     }
 
     public function resetujSifru(Request $zahtev)
@@ -278,13 +436,13 @@ class KontrolerKorisnika extends Controller
             ->where('email', $zahtev->email)
             ->first();
 
-        if (!$zapis || !hash_equals($zapis->token, hash('sha256', $zahtev->token))) {
+        if (!$zapis || !$zapis->potvrdjen || !hash_equals($zapis->token, hash('sha256', $zahtev->token))) {
             return response()->json(['message' => 'Token nije validan.'], 422);
         }
 
-        if (Carbon::parse($zapis->created_at)->addMinutes(60)->isPast()) {
+        if (Carbon::parse($zapis->created_at)->addMinutes(KodZaPotvrdu::TRAJANJE_MINUTA)->isPast()) {
             DB::table('password_reset_tokens')->where('email', $zahtev->email)->delete();
-            return response()->json(['message' => 'Token je istekao. Zatražite novi email.'], 422);
+            return response()->json(['message' => 'Isteklo je vreme. Zatražite novi kod.'], 422);
         }
 
         $korisnik = Korisnik::where('email', $zahtev->email)->first();

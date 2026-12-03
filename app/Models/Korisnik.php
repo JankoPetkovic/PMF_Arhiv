@@ -7,7 +7,8 @@ use App\Mail\Verifikacija;
 use Illuminate\Support\Carbon;
 use Illuminate\Http\UploadedFile;
 use App\Models\KorisnickaAkcija;
-use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 use App\Models\Smer;
 use App\Models\Predmet;
+use App\Support\KodZaPotvrdu;
 
 class Korisnik extends Authenticatable
 {
@@ -164,16 +166,35 @@ class Korisnik extends Authenticatable
     }
 
 
-    public function posaljiVerifikaciju(){
-        $link = URL::temporarySignedRoute(
-            'korisnik.verifikuj',
-            Carbon::now()->addMinutes(10),
-            ['id' => $this->korisnik_id]
+    /**
+     * Salje sestocifreni kod umesto potpisanog linka. Vraca false ako mejl
+     * nije uspeo da ode, da pozivalac moze da obavesti korisnika.
+     */
+    public function posaljiVerifikaciju(): bool
+    {
+        $kod = KodZaPotvrdu::generisi();
+
+        DB::table('verifikacioni_kodovi')->updateOrInsert(
+            ['email' => $this->email],
+            [
+                'kod' => KodZaPotvrdu::hesiraj($kod),
+                'pokusaji' => 0,
+                'created_at' => Carbon::now(),
+            ]
         );
+
         try {
-            Mail::to($this->email)->send(new Verifikacija($this->email, $link));
+            Mail::to($this->email)->send(new Verifikacija($this->email, $kod));
+            Log::info('Verifikacioni kod predat SMTP serveru', ['email' => $this->email]);
+
+            return true;
         } catch (\Exception $e) {
-            echo 'GRESKA pri slanju verifikacije: ' . $e->getMessage();
+            Log::error('Neuspelo slanje verifikacionog koda', [
+                'email' => $this->email,
+                'greska' => $e->getMessage(),
+            ]);
+
+            return false;
         }
     }
 

@@ -5,21 +5,28 @@ namespace App\Mail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Address;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+
+use App\Support\KodZaPotvrdu;
 
 class Verifikacija extends Mailable
 {
     use Queueable, SerializesModels;
 
+    public string $mejlKorisnika;
+
+    public string $kod;
+
     /**
      * Create a new message instance.
      */
-    public function __construct($mejlKorisnika, $link)
+    public function __construct($mejlKorisnika, $kod)
     {
         $this->mejlKorisnika = $mejlKorisnika;
-        $this->link = $link;
+        $this->kod = $kod;
     }
 
     /**
@@ -28,7 +35,8 @@ class Verifikacija extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Verifikacija',
+            subject: $this->kod . ' — код за потврду мејла (ПМФ Архив)',
+            replyTo: [new Address('jankopetkovic@pmf-arhiv.com', 'ПМФ Архив подршка')],
         );
     }
 
@@ -39,9 +47,11 @@ class Verifikacija extends Mailable
     {
         return new Content(
             view: 'verifikacija',
+            text: 'verifikacijaTekst',
             with:[
                 'ime' => $this->mejlKorisnika,
-                'verifikacijaUrl' => $this->link,
+                'kod' => $this->kod,
+                'trajanje' => KodZaPotvrdu::TRAJANJE_MINUTA,
             ]
         );
     }

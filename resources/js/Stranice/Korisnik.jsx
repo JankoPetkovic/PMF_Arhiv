@@ -17,6 +17,8 @@ import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServi
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import ServisPredmeta from "../PomocniAlati/Servisi/ServisPredmeta";
 import ServisNivoaStudija from "../PomocniAlati/Servisi/ServisNivoaStudija";
+import PromenaSifreKodom from "../Komponente/PromenaSifreKodom";
+import PotvrdaVerifikacijeKodom from "../Komponente/PotvrdaVerifikacijeKodom";
 
 
 export default function Korisnik(podaci){
@@ -61,6 +63,7 @@ export default function Korisnik(podaci){
 
     const [resetEmailPoslat, podesiResetEmailPoslat] = useState(false);
     const [ucitavanjeReseta, podesiUcitavanjeReseta] = useState(false);
+    const [cekaKodVerifikacije, podesiCekaKodVerifikacije] = useState(false);
 
     const azurirajPolje = (setter, nazivPolja, vrednost) => {
         setter((prosli) => ({
@@ -136,7 +139,7 @@ export default function Korisnik(podaci){
         );
     }
 
-    const obradiSlanjeLinka = async () => {
+    const obradiSlanjeKoda = async () => {
         podesiUcitavanjeReseta(true);
         try {
             await ServisKorisnika.zatraziResetSifre(korisnik.korisnicki_email);
@@ -147,8 +150,10 @@ export default function Korisnik(podaci){
         }
     };
 
-    const produziVerifikaciju = () => {
-        ServisKorisnika.verifikujKorisnika(korisnik.korisnicki_email)
+    const produziVerifikaciju = async () => {
+        if (await ServisKorisnika.verifikujKorisnika(korisnik.korisnicki_email)) {
+            podesiCekaKodVerifikacije(true);
+        }
     }
 
     useEffect(()=>{
@@ -232,6 +237,18 @@ export default function Korisnik(podaci){
                                 <span className="font-medium text-gray-600">Status verifikacije:</span>
                                 <StatusVerifikacije statusVerifikacije={korisnik.status_verifikacije} produziVerifikaciju={produziVerifikaciju}/>
                             </div>
+                            {cekaKodVerifikacije && (
+                                <div className="border-t border-gray-200 pt-4">
+                                    <PotvrdaVerifikacijeKodom
+                                        email={korisnik.korisnicki_email}
+                                        naPonovnoSlanje={produziVerifikaciju}
+                                        naUspeh={() => {
+                                            podesiCekaKodVerifikacije(false);
+                                            router.reload();
+                                        }}
+                                    />
+                                </div>
+                            )}
                             <CustomSelect
                                 klase="w-full"
                                 viseOpcija = {true}
@@ -263,23 +280,21 @@ export default function Korisnik(podaci){
                             </h3>
 
                             {resetEmailPoslat ? (
-                                <div className="p-4 bg-green-50 rounded-lg border border-green-200 text-center">
-                                    <p className="text-green-700 font-medium">Email je poslat!</p>
-                                    <p className="text-green-600 text-sm mt-1">
-                                        Proverite inbox na adresi <strong>{korisnik.korisnicki_email}</strong> i kliknite na link za promenu lozinke. Link važi 60 minuta.
-                                    </p>
-                                </div>
+                                <PromenaSifreKodom
+                                    email={korisnik.korisnicki_email}
+                                    naPonovnoSlanje={obradiSlanjeKoda}
+                                />
                             ) : (
                                 <>
                                     <p className="text-gray-500 text-sm mb-4">
-                                        Poslaćemo email sa linkom za postavljanje nove lozinke na adresu <strong>{korisnik.korisnicki_email}</strong>.
+                                        Poslaćemo šestocifreni kod na adresu <strong>{korisnik.korisnicki_email}</strong>, pa ga unesite ovde.
                                     </p>
                                     <button
-                                        onClick={obradiSlanjeLinka}
+                                        onClick={obradiSlanjeKoda}
                                         disabled={ucitavanjeReseta}
                                         className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-blue-300 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 shadow-md cursor-pointer disabled:cursor-not-allowed"
                                     >
-                                        {ucitavanjeReseta ? "Slanje..." : "Pošalji link za promenu lozinke"}
+                                        {ucitavanjeReseta ? "Slanje..." : "Pošalji kod za promenu lozinke"}
                                     </button>
                                 </>
                             )}

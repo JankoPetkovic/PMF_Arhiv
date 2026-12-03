@@ -36,10 +36,10 @@ Route::post('/prijava', [KontrolerKorisnika::class, 'prijava'])->middleware('thr
 Route::post('/odjava', [KontrolerKorisnika::class, 'odjava']); 
 Route::get('/status-verifikacije', [KontrolerKorisnika::class, 'statusVerifikacije']);
 Route::post('/posalji-verifikaciju', [KontrolerKorisnika::class, 'posaljiVerifikaciju']);
-Route::get('/verifikuj-mejl/{id}',[KontrolerKorisnika::class, 'obradiVerifikaciju'])->name('korisnik.verifikuj');
+Route::post('/potvrdi-verifikaciju', [KontrolerKorisnika::class, 'potvrdiVerifikaciju']);
 Route::post('/prijavi-problem', [KontrolerKorisnika::class, 'prijaviProblem'])->middleware('throttle:10,1');
 Route::post('/zatrazi-reset-sifre', [KontrolerKorisnika::class, 'zatraziResetSifre']);
-Route::get('/reset-sifre/{token}', [KontrolerKorisnika::class, 'prikaziFormResetSifre'])->name('reset-sifre');
+Route::post('/potvrdi-kod-reset', [KontrolerKorisnika::class, 'potvrdiKodZaReset']);
 Route::post('/reset-sifre', [KontrolerKorisnika::class, 'resetujSifru']);
 
 
