@@ -33,7 +33,7 @@ export default function UnosKoda({ vrednost, podesiVrednost, onemoguceno = false
       disabled={onemoguceno}
       placeholder="000000"
       aria-label="Šestocifreni kod iz mejla"
-      className="w-full text-center font-mono text-2xl tracking-[0.5em] indent-[0.5em] px-3 py-3 border rounded focus:outline-none focus:ring focus:border-blue-300 disabled:opacity-60"
+      className="h-16 w-full rounded-ploca border border-linija-polja bg-list px-3 text-center indent-[0.5em] font-mono text-[28px] font-bold tracking-[0.5em] text-tekst disabled:opacity-60"
     />
   );
 }

@@ -9,8 +9,9 @@ import { generisiSkolskeGodine } from "../PomocniAlati/SkolskeGodine";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { Tooltip, CircularProgress, LinearProgress } from "@mui/material";
-import { FaArrowLeft, FaGoogleDrive, FaCheck, FaTimes, FaExclamationTriangle } from "react-icons/fa";
+import { FaArrowLeft, FaCheck, FaTimes, FaExclamationTriangle } from "react-icons/fa";
 import { IoCloudDownload } from "react-icons/io5";
+import { KLASE_POLJA, GLAVNO_DUGME, SPOREDNO_DUGME, TEKST_DUGME, IVICNO_DUGME } from "../PomocniAlati/klaseFormi";
 
 const PO_STRANICI = 20;
 const BATCH_VELICINA = 10;
@@ -29,6 +30,27 @@ function extractFolderId(input) {
 
 function stavkaJeSpremna(s) {
     return s.izabrana && s.predmet && s.podtip && s.skolskaGodina;
+}
+
+const KARTICA = 'flex flex-col gap-4 rounded-ploca bg-list p-4 sm:p-6';
+
+// Pozadina i zaglavlje stranice, zajednički za sva tri koraka.
+function Okvir({ children }) {
+    return (
+        <div className="relative min-h-screen">
+            <div className="absolute inset-0 bg-[url('/storage/images/pozadina.jpg')] bg-cover bg-center blur-sm opacity-60 z-0"></div>
+            <div className="relative z-10">
+                <Navbar />
+                <main className="mx-auto flex max-w-[1100px] flex-col gap-4 px-3 pt-4 pb-16 sm:gap-5 sm:px-6 sm:pt-6">
+                    <div className="rounded-ploca bg-akcija-drive px-4 py-3 text-white sm:px-6 sm:py-4">
+                        <h1 className="text-h1">Uvoz sa Drive-a</h1>
+                        <p className="text-sitno">Preuzima fajlove sa Google Drive-a i objavljuje ih u arhiv</p>
+                    </div>
+                    {children}
+                </main>
+            </div>
+        </div>
+    );
 }
 
 export default function ImportDrive() {
@@ -201,293 +223,221 @@ export default function ImportDrive() {
     const straniceFajlovi = filtriraneStavke.slice(stranica * PO_STRANICI, (stranica + 1) * PO_STRANICI);
     const ukupnoStranica = Math.ceil(filtriraneStavke.length / PO_STRANICI);
 
+    const oznaciStranicu = (izabrana) => {
+        const idsNaStranici = new Set(straniceFajlovi.map(s => s.id));
+        setStavke(prev => prev.map(s => idsNaStranici.has(s.id) ? { ...s, izabrana } : s));
+    };
+
+    const posaljiFolder = (dogadjaj) => {
+        dogadjaj.preventDefault();
+        if (folderInput.trim() && izabranSmer && !ucitava) ucitajFajlove();
+    };
+
+    const imaBulkIzbor = bulkPredmet || bulkTip || bulkPodtip || bulkSkolskaGodina;
+
     // ── Korak 1: Unos folder ID ──────────────────────────────────────────────
     if (korak === 1) {
         return (
-            <div className="min-h-screen bg-gray-50">
-                <Navbar />
-                <div className="max-w-2xl mx-auto px-4 pt-16">
-                    <button onClick={() => router.visit('/')} className="flex items-center gap-2 text-sm text-gray-500 hover:text-gray-700 mb-8 cursor-pointer">
-                        <FaArrowLeft size={12} /> Na početnu
+            <Okvir>
+                <div className={KARTICA}>
+                    <button type="button" onClick={() => router.visit('/')} className={`${TEKST_DUGME} flex items-center gap-2 self-start`}>
+                        <FaArrowLeft size={12} aria-hidden="true" /> Na početnu
                     </button>
 
-                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
-                        <div className="flex items-center gap-3 mb-6">
-                            <FaGoogleDrive className="text-blue-500" size={28} />
-                            <div>
-                                <h1 className="text-xl font-semibold text-gray-800">Uvoz sa Google Drive-a</h1>
-                                <p className="text-sm text-gray-500">Admin alat — preuzima fajlove i objavljuje ih u arhiv</p>
-                            </div>
+                    <form noValidate onSubmit={posaljiFolder} className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-1">
+                            <span className="text-sitno font-bold">Smer za koji uvozite</span>
+                            <CustomSelect
+                                klase="w-full"
+                                opcije={smerovi}
+                                vrednost={izabranSmer}
+                                podesiSelektovaneOpcije={setIzabranSmer}
+                                labela="Izaberi smer"
+                                imeOpcije="naziv_smera"
+                                nazivPlus="departman"
+                            />
+                            <span className="text-sitno text-tekst-2">Predmeti se pogađaju samo iz izabranog smera</span>
                         </div>
 
-                        <div className="space-y-4">
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Smer za koji uvozite
-                                </label>
-                                <CustomSelect
-                                    klase="w-full"
-                                    opcije={smerovi}
-                                    vrednost={izabranSmer}
-                                    podesiSelektovaneOpcije={setIzabranSmer}
-                                    labela="Izaberi smer"
-                                    imeOpcije="naziv_smera"
-                                    nazivPlus="departman"
-                                />
-                                <p className="text-xs text-gray-400 mt-1">Predmeti se pogađaju samo iz izabranog smera</p>
-                            </div>
+                        <label className="flex flex-col gap-1">
+                            <span className="text-sitno font-bold">Veza ili ID Google Drive foldera</span>
+                            <input
+                                type="text"
+                                value={folderInput}
+                                onChange={e => setFolderInput(e.target.value)}
+                                placeholder="https://drive.google.com/drive/folders/…"
+                                className={KLASE_POLJA}
+                            />
+                            <span className="text-sitno text-tekst-2">Nalepite celu vezu ili samo ID foldera</span>
+                        </label>
 
-                            <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">
-                                    Link ili ID Google Drive foldera
-                                </label>
-                                <input
-                                    type="text"
-                                    value={folderInput}
-                                    onChange={e => setFolderInput(e.target.value)}
-                                    onKeyDown={e => e.key === 'Enter' && folderInput.trim() && izabranSmer && ucitajFajlove()}
-                                    placeholder="https://drive.google.com/drive/folders/..."
-                                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
-                                />
-                                <p className="text-xs text-gray-400 mt-1">Nalepite ceo link ili samo ID foldera</p>
-                            </div>
+                        <button
+                            type="submit"
+                            disabled={!folderInput.trim() || !izabranSmer || ucitava}
+                            aria-busy={ucitava}
+                            className={`${GLAVNO_DUGME} self-stretch sm:self-start`}
+                        >
+                            {ucitava ? <><CircularProgress size={16} color="inherit" /> Učitavam folder…</> : 'Prikaži fajlove'}
+                        </button>
+                    </form>
 
-                            <button
-                                onClick={ucitajFajlove}
-                                disabled={!folderInput.trim() || !izabranSmer || ucitava}
-                                className={`w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                                    folderInput.trim() && izabranSmer && !ucitava
-                                        ? 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                }`}
-                            >
-                                {ucitava ? <><CircularProgress size={16} color="inherit" /> Učitavam fajlove...</> : 'Učitaj fajlove'}
-                            </button>
-                        </div>
-
-                        <div className="mt-6 p-4 bg-blue-50 rounded-lg text-xs text-blue-700 space-y-1">
-                            <p className="font-medium">Pre nego što nastaviš:</p>
-                            <p>• Folder mora biti podeljen sa service account email adresom</p>
-                            <p>• Fajlovi tipa Google Docs/Sheets/Slides se automatski preskačaju</p>
-                            <p>• Kredenšijal fajl treba biti na: <code className="bg-blue-100 px-1 rounded">storage/app/google-credentials.json</code></p>
-                        </div>
+                    <div className="rounded-polje border-2 border-linija p-4 text-sitno">
+                        <p className="font-bold">Pre nego što nastaviš:</p>
+                        <ul className="list-disc pl-5">
+                            <li>Folder mora biti podeljen sa service account email adresom</li>
+                            <li>Fajlovi tipa Google Docs/Sheets/Slides se automatski preskaču</li>
+                            <li>Kredenšijal fajl treba biti na: <code className="break-all">storage/app/google-credentials.json</code></li>
+                        </ul>
                     </div>
                 </div>
-            </div>
+            </Okvir>
         );
     }
 
     // ── Korak 3: Rezultati ───────────────────────────────────────────────────
     if (korak === 3) {
         return (
-            <div className="min-h-screen bg-gray-50">
-                <Navbar />
-                <div className="max-w-2xl mx-auto px-4 pt-16">
-                    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
-                        <h2 className="text-xl font-semibold text-gray-800 mb-6">Rezultati importa</h2>
+            <Okvir>
+                <div className={KARTICA}>
+                    <div role="status">
+                        <h2 className="text-h2">Uvoz je završen</h2>
+                        <p className="flex items-center gap-2 font-bold text-uspeh">
+                            <FaCheck aria-hidden="true" /> Uspešno uvezeno fajlova: {rezultati.uspesnih}
+                        </p>
+                    </div>
 
-                        <div className="space-y-3 mb-6">
-                            <div className="flex items-center gap-3 p-4 bg-green-50 rounded-lg">
-                                <FaCheck className="text-green-500" size={20} />
-                                <div>
-                                    <p className="font-medium text-green-800">Uspešno uvezeno</p>
-                                    <p className="text-2xl font-bold text-green-600">{rezultati.uspesnih} fajlova</p>
-                                </div>
-                            </div>
-
-                            {rezultati.gresaka.length > 0 && (
-                                <div className="p-4 bg-red-50 rounded-lg">
-                                    <div className="flex items-center gap-2 mb-3">
-                                        <FaExclamationTriangle className="text-red-500" size={16} />
-                                        <p className="font-medium text-red-800">Greške ({rezultati.gresaka.length})</p>
-                                    </div>
-                                    <div className="space-y-1 max-h-48 overflow-y-auto">
-                                        {rezultati.gresaka.map((g, i) => (
-                                            <div key={i} className="text-xs text-red-700 p-2 bg-red-100 rounded">
-                                                <span className="font-medium">{g.naziv}</span>: {g.greska}
-                                            </div>
-                                        ))}
-                                    </div>
-                                </div>
-                            )}
+                    {rezultati.gresaka.length > 0 && (
+                        <div>
+                            <p className="flex items-center gap-2 font-bold text-greska">
+                                <FaExclamationTriangle aria-hidden="true" /> Greške ({rezultati.gresaka.length})
+                            </p>
+                            <ul className="mt-2 max-h-64 overflow-y-auto">
+                                {rezultati.gresaka.map((g, i) => (
+                                    <li key={i} className="border-t border-linija py-2 text-sitno [overflow-wrap:anywhere]">
+                                        <span className="font-bold">{g.naziv}</span>: <span className="text-greska">{g.greska}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
+                    )}
 
-                        <div className="flex flex-wrap gap-3">
-                            <button
-                                onClick={() => { setRezultati(null); setStranica(0); setKorak(2); }}
-                                disabled={stavke.length === 0}
-                                className={`flex-1 min-w-[10rem] py-2.5 rounded-lg text-sm font-medium ${
-                                    stavke.length === 0
-                                        ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                        : 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                                }`}
-                            >
-                                Nastavi sa uvozom
-                            </button>
-                            <button
-                                onClick={() => { setKorak(1); setStavke([]); setFolderInput(''); setRezultati(null); }}
-                                className="flex-1 min-w-[10rem] py-2.5 rounded-lg text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer"
-                            >
-                                Izađi iz drive-a
-                            </button>
-                            <button
-                                onClick={() => router.visit('/')}
-                                className="flex-1 min-w-[10rem] py-2.5 rounded-lg text-sm font-medium border border-gray-300 text-gray-700 hover:bg-gray-50 cursor-pointer"
-                            >
-                                Na početnu
-                            </button>
-                        </div>
+                    <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+                        <button
+                            type="button"
+                            onClick={() => { setRezultati(null); setStranica(0); setKorak(2); }}
+                            disabled={stavke.length === 0}
+                            className={GLAVNO_DUGME}
+                        >
+                            Nastavi sa uvozom
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => { setKorak(1); setStavke([]); setFolderInput(''); setRezultati(null); }}
+                            className={SPOREDNO_DUGME}
+                        >
+                            Drugi folder
+                        </button>
+                        <button type="button" onClick={() => router.visit('/')} className={SPOREDNO_DUGME}>
+                            Na početnu
+                        </button>
                     </div>
                 </div>
-            </div>
+            </Okvir>
         );
     }
 
     // ── Korak 2: Pregled fajlova ─────────────────────────────────────────────
     return (
-        <div className="min-h-screen bg-gray-50">
-            <Navbar />
-
+        <Okvir>
             {/* Progress overlay */}
             {uvoziPodatke && (
-                <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center">
-                    <div className="bg-white rounded-xl p-8 shadow-xl w-80">
-                        <div className="flex items-center gap-3 mb-4">
-                            <IoCloudDownload className="text-blue-500" size={24} />
-                            <div>
-                                <p className="font-medium text-gray-800">Uvoz u toku...</p>
-                                <p className="text-sm text-gray-500">{uvozBrojac.obradjeno} / {uvozBrojac.ukupno} fajlova</p>
-                            </div>
-                        </div>
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+                    <div role="status" className="flex w-full max-w-sm flex-col gap-3 rounded-ploca bg-list p-6">
+                        <p className="text-h3">Uvoz je u toku…</p>
+                        <p className="text-sitno tabular-nums">{uvozBrojac.obradjeno} / {uvozBrojac.ukupno} fajlova</p>
                         <LinearProgress
+                            aria-label="Uvoz"
                             variant="determinate"
                             value={uvozBrojac.ukupno ? (uvozBrojac.obradjeno / uvozBrojac.ukupno) * 100 : 0}
                         />
+                        <p className="text-sitno text-tekst-2">Ne zatvarajte stranicu dok se uvoz ne završi.</p>
                     </div>
                 </div>
             )}
 
-            <div className="max-w-screen-xl mx-auto px-4 pt-6 pb-10">
-                {/* Header */}
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                        <button
-                            onClick={() => setKorak(1)}
-                            className="text-gray-400 hover:text-gray-600 cursor-pointer"
-                        >
-                            <FaArrowLeft size={14} />
-                        </button>
-                        <div>
-                            <h1 className="text-lg font-semibold text-gray-800">Pregled fajlova</h1>
-                            <p className="text-xs text-gray-500">
-                                Ukupno: <strong>{stavke.length}</strong> ·
-                                Spremnо: <strong className="text-green-600">{spremnihZaUvoz}</strong> ·
-                                Nedostaju podaci: <strong className="text-yellow-600">{nedostajuPodaci}</strong> ·
-                                Preskočeno: <strong className="text-gray-400">{preskocenih}</strong>
-                            </p>
-                            <div className="flex gap-3 mt-1">
-                                <button
-                                    onClick={() => { const idsNaStranici = new Set(straniceFajlovi.map(s => s.id)); setStavke(prev => prev.map(s => idsNaStranici.has(s.id) ? { ...s, izabrana: true } : s)); }}
-                                    className="text-xs text-blue-500 hover:text-blue-700 cursor-pointer"
-                                >
-                                    Čekiraj sve
-                                </button>
-                                <button
-                                    onClick={() => { const idsNaStranici = new Set(straniceFajlovi.map(s => s.id)); setStavke(prev => prev.map(s => idsNaStranici.has(s.id) ? { ...s, izabrana: false } : s)); }}
-                                    className="text-xs text-gray-400 hover:text-gray-600 cursor-pointer"
-                                >
-                                    Odčekiraj sve
-                                </button>
-                            </div>
-                        </div>
+            <div className={KARTICA}>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <h2 className="text-h2">Pregled fajlova</h2>
+                        <p className="text-sitno text-tekst-2">
+                            Ukupno: <strong className="text-tekst">{stavke.length}</strong> ·{' '}
+                            Spremno: <strong className="text-uspeh">{spremnihZaUvoz}</strong> ·{' '}
+                            Nedostaju podaci: <strong className="text-greska">{nedostajuPodaci}</strong> ·{' '}
+                            Preskočeno: <strong className="text-tekst">{preskocenih}</strong>
+                        </p>
                     </div>
-
-                    <button
-                        onClick={obradiUvoz}
-                        disabled={spremnihZaUvoz === 0 || uvoziPodatke}
-                        className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                            spremnihZaUvoz > 0 && !uvoziPodatke
-                                ? 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        }`}
-                    >
-                        <IoCloudDownload size={16} />
-                        Uvezi {spremnihZaUvoz > 0 ? spremnihZaUvoz : ''} fajlova
+                    <button type="button" onClick={() => setKorak(1)} className={IVICNO_DUGME}>
+                        <FaArrowLeft size={12} aria-hidden="true" /> Drugi folder
                     </button>
                 </div>
 
                 {/* Bulk akcije */}
-                <div className="bg-white rounded-lg border border-gray-200 p-4 mb-4">
-                    <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-3">Primeni na izabrane fajlove</p>
-                    <div className="flex flex-wrap gap-3 items-end">
-                        <div className="w-52">
-                            <CustomSelect
-                                klase="w-full"
-                                opcije={predmeti}
-                                vrednost={bulkPredmet}
-                                podesiSelektovaneOpcije={setBulkPredmet}
-                                labela="Predmet"
-                                imeOpcije="naziv"
-                                nazivPlus="smer"
-                                velicina="small"
-                            />
-                        </div>
-                        <div className="w-44">
-                            <CustomSelect
-                                klase="w-full"
-                                opcije={tipoviMaterijala}
-                                vrednost={bulkTip}
-                                podesiSelektovaneOpcije={setBulkTip}
-                                labela="Tip materijala"
-                                velicina="small"
-                            />
-                        </div>
-                        <div className="w-44">
-                            <CustomSelect
-                                klase="w-full"
-                                opcije={bulkPodtipovi}
-                                vrednost={bulkPodtip}
-                                podesiSelektovaneOpcije={setBulkPodtip}
-                                labela="Podtip"
-                                zakljucana={!bulkTip}
-                                tooltipTekst="Izaberi tip materijala!"
-                                velicina="small"
-                            />
-                        </div>
-                        <div className="w-36">
-                            <CustomSelect
-                                klase="w-full"
-                                opcije={skolskeGodine}
-                                vrednost={bulkSkolskaGodina}
-                                podesiSelektovaneOpcije={setBulkSkolskaGodina}
-                                labela="Školska godina"
-                                velicina="small"
-                            />
-                        </div>
-                        <button
-                            onClick={primeniBulk}
-                            disabled={!bulkPredmet && !bulkTip && !bulkPodtip && !bulkSkolskaGodina}
-                            className={`px-4 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                                (bulkPredmet || bulkTip || bulkPodtip || bulkSkolskaGodina)
-                                    ? 'bg-emerald-500 text-white hover:bg-emerald-600 cursor-pointer'
-                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            }`}
-                        >
-                            Primeni na izabrane
-                        </button>
+                <fieldset className="min-w-0 rounded-polje border-2 border-linija p-3 sm:p-4">
+                    <legend className="px-1.5 text-h3">Primeni na izabrane fajlove</legend>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <CustomSelect
+                            klase="min-w-0"
+                            opcije={predmeti}
+                            vrednost={bulkPredmet}
+                            podesiSelektovaneOpcije={setBulkPredmet}
+                            labela="Predmet"
+                            imeOpcije="naziv"
+                            nazivPlus="smer"
+                            velicina="small"
+                        />
+                        <CustomSelect
+                            klase="min-w-0"
+                            opcije={tipoviMaterijala}
+                            vrednost={bulkTip}
+                            podesiSelektovaneOpcije={setBulkTip}
+                            labela="Tip materijala"
+                            velicina="small"
+                        />
+                        <CustomSelect
+                            klase="min-w-0"
+                            opcije={bulkPodtipovi}
+                            vrednost={bulkPodtip}
+                            podesiSelektovaneOpcije={setBulkPodtip}
+                            labela="Podtip"
+                            zakljucana={!bulkTip}
+                            tooltipTekst="Izaberi tip materijala!"
+                            velicina="small"
+                        />
+                        <CustomSelect
+                            klase="min-w-0"
+                            opcije={skolskeGodine}
+                            vrednost={bulkSkolskaGodina}
+                            podesiSelektovaneOpcije={setBulkSkolskaGodina}
+                            labela="Školska godina"
+                            velicina="small"
+                        />
                     </div>
-                </div>
+                    <button type="button" onClick={primeniBulk} disabled={!imaBulkIzbor} className={`${IVICNO_DUGME} mt-3`}>
+                        Primeni na izabrane
+                    </button>
+                </fieldset>
 
                 {/* Filteri */}
-                <div className="flex flex-wrap gap-3 items-center mb-3">
+                <div className="flex flex-col gap-3">
                     <input
-                        type="text"
+                        type="search"
                         value={filterNaziv}
                         onChange={e => setFilterNaziv(e.target.value)}
-                        placeholder="Filtriraj po nazivu fajla..."
-                        className="w-64 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400"
+                        aria-label="Filtriraj po nazivu fajla"
+                        placeholder="Filtriraj po nazivu fajla"
+                        className={KLASE_POLJA}
                     />
-                    <div className="flex rounded-lg border border-gray-300 overflow-hidden text-xs">
+                    <div className="flex flex-wrap items-center gap-2">
                         {[
                             { kljuc: 'svi', tekst: 'Svi' },
                             { kljuc: 'samo', tekst: 'Samo duplikati' },
@@ -495,55 +445,52 @@ export default function ImportDrive() {
                         ].map(opcija => (
                             <button
                                 key={opcija.kljuc}
+                                type="button"
+                                aria-pressed={filterDuplikati === opcija.kljuc}
                                 onClick={() => setFilterDuplikati(opcija.kljuc)}
-                                className={`px-3 py-1.5 cursor-pointer transition-colors ${
-                                    filterDuplikati === opcija.kljuc
-                                        ? 'bg-blue-500 text-white'
-                                        : 'bg-white text-gray-600 hover:bg-gray-50'
+                                className={`min-h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold ${
+                                    filterDuplikati === opcija.kljuc ? 'bg-tekst text-list' : ''
                                 }`}
                             >
                                 {opcija.tekst}
                             </button>
                         ))}
+                        {(filterNaziv || filterDuplikati !== 'svi') && (
+                            <>
+                                <span className="text-sitno text-tekst-2">
+                                    Prikazano: <strong>{filtriraneStavke.length}</strong> / {stavke.length}
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => { setFilterNaziv(''); setFilterDuplikati('svi'); }}
+                                    className={TEKST_DUGME}
+                                >
+                                    Poništi filtere
+                                </button>
+                            </>
+                        )}
                     </div>
-                    {(filterNaziv || filterDuplikati !== 'svi') && (
-                        <>
-                            <span className="text-xs text-gray-400">
-                                Prikazano: <strong>{filtriraneStavke.length}</strong> / {stavke.length}
-                            </span>
-                            <button
-                                onClick={() => { setFilterNaziv(''); setFilterDuplikati('svi'); }}
-                                className="text-xs text-gray-400 hover:text-gray-600 cursor-pointer underline"
-                            >
-                                Poništi filtere
-                            </button>
-                        </>
-                    )}
                 </div>
 
-                {/* Tabela */}
-                <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead>
-                            <tr className="border-b border-gray-100 text-xs text-gray-500 uppercase tracking-wide">
-                                <th className="px-3 py-3 text-left w-8">Uvezi</th>
-                                <th className="px-3 py-3 text-left">Naziv fajla</th>
-                                <th className="px-3 py-3 text-left w-48">Predmet</th>
-                                <th className="px-3 py-3 text-left w-40">Tip</th>
-                                <th className="px-3 py-3 text-left w-40">Podtip</th>
-                                <th className="px-3 py-3 text-left w-36">Školska godina</th>
-                                <th className="px-3 py-3 text-left w-8">OK</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {straniceFajlovi.length === 0 ? (
-                                <tr>
-                                    <td colSpan={7} className="px-3 py-8 text-center text-sm text-gray-400">
-                                        Nema fajlova koji odgovaraju filteru
-                                    </td>
-                                </tr>
-                            ) : straniceFajlovi.map((stavka) => (
-                                <RedTabele
+                {/* Fajlovi */}
+                <div>
+                    <div className="flex flex-wrap gap-4 pb-1">
+                        <button type="button" onClick={() => oznaciStranicu(true)} className={TEKST_DUGME}>
+                            Čekiraj sve
+                        </button>
+                        <button type="button" onClick={() => oznaciStranicu(false)} className={TEKST_DUGME}>
+                            Odčekiraj sve
+                        </button>
+                    </div>
+
+                    {straniceFajlovi.length === 0 ? (
+                        <p className="border-t border-linija py-6 text-center font-bold">
+                            Nema fajlova koji odgovaraju filteru
+                        </p>
+                    ) : (
+                        <ul>
+                            {straniceFajlovi.map((stavka) => (
+                                <StavkaUvoza
                                     key={stavka.id}
                                     stavka={stavka}
                                     predmeti={predmeti}
@@ -554,135 +501,143 @@ export default function ImportDrive() {
                                     onPrebaciVecPostoji={prebaciVecPostoji}
                                 />
                             ))}
-                        </tbody>
-                    </table>
+                        </ul>
+                    )}
                 </div>
 
                 {/* Paginacija */}
                 {ukupnoStranica > 1 && (
-                    <div className="flex items-center justify-center gap-3 mt-4">
-                        <button
-                            onClick={() => setStranica(p => Math.max(0, p - 1))}
-                            disabled={stranica === 0}
-                            className="px-3 py-1.5 rounded text-sm border border-gray-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-gray-50"
-                        >
-                            ←
-                        </button>
-                        <span className="text-sm text-gray-600">
+                    <div className="flex items-center justify-end gap-3">
+                        <span className="text-sitno tabular-nums">
                             {stranica + 1} / {ukupnoStranica}
                         </span>
                         <button
+                            type="button"
+                            onClick={() => setStranica(p => Math.max(0, p - 1))}
+                            disabled={stranica === 0}
+                            aria-label="Prethodna strana"
+                            className={`${IVICNO_DUGME} min-w-11`}
+                        >
+                            ‹
+                        </button>
+                        <button
+                            type="button"
                             onClick={() => setStranica(p => Math.min(ukupnoStranica - 1, p + 1))}
                             disabled={stranica === ukupnoStranica - 1}
-                            className="px-3 py-1.5 rounded text-sm border border-gray-300 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed hover:bg-gray-50"
+                            aria-label="Sledeća strana"
+                            className={`${IVICNO_DUGME} min-w-11`}
                         >
-                            →
+                            ›
                         </button>
                     </div>
                 )}
+
+                <button
+                    type="button"
+                    onClick={obradiUvoz}
+                    disabled={spremnihZaUvoz === 0 || uvoziPodatke}
+                    className={`${GLAVNO_DUGME} self-stretch sm:self-start`}
+                >
+                    <IoCloudDownload size={18} aria-hidden="true" />
+                    Uvezi {spremnihZaUvoz > 0 ? spremnihZaUvoz : ''} fajlova
+                </button>
             </div>
-        </div>
+        </Okvir>
     );
 }
 
-function RedTabele({ stavka, predmeti, tipoviMaterijala, skolskeGodine, onAzurirajTip, onAzuriraj, onPrebaciVecPostoji }) {
+function StavkaUvoza({ stavka, predmeti, tipoviMaterijala, skolskeGodine, onAzurirajTip, onAzuriraj, onPrebaciVecPostoji }) {
     const spreman = stavkaJeSpremna(stavka);
 
     return (
-        <tr className={`border-b border-gray-50 ${!stavka.izabrana ? 'opacity-40' : spreman ? 'bg-green-50/30' : 'bg-yellow-50/30'}`}>
-            <td className="px-3 py-2 text-center">
-                <input
-                    type="checkbox"
-                    checked={stavka.izabrana}
-                    onChange={e => onAzuriraj(stavka.id, { izabrana: e.target.checked })}
-                    className="cursor-pointer"
-                />
-            </td>
-            <td className="px-3 py-2">
-                <div className="flex items-start gap-1.5">
-                    <p className="font-medium text-gray-800 text-xs leading-tight flex-1 min-w-0 break-words" title={stavka.naziv}>
-                        {stavka.naziv}
-                    </p>
-                    {stavka.vecPostoji ? (
-                        <Tooltip title="Označeno kao već dodato — klikni da skineš oznaku" arrow placement="top">
-                            <button
-                                onClick={() => onPrebaciVecPostoji(stavka.id)}
-                                className="flex items-center gap-1 shrink-0 px-1.5 py-0.5 rounded bg-red-50 text-red-600 text-[10px] font-medium hover:bg-red-100 cursor-pointer"
-                            >
-                                <FaExclamationTriangle size={10} /> Već dodat
-                            </button>
-                        </Tooltip>
+        <li className="flex flex-col gap-2 border-t border-linija py-3">
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-1">
+                <label className="flex min-h-11 min-w-0 flex-1 basis-60 cursor-pointer items-center gap-3">
+                    <input
+                        type="checkbox"
+                        checked={stavka.izabrana}
+                        onChange={e => onAzuriraj(stavka.id, { izabrana: e.target.checked })}
+                        className="size-5.5 shrink-0 cursor-pointer"
+                    />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                        <span className="block font-bold">{stavka.naziv}</span>
+                        <span className="block text-sitno text-tekst-2">
+                            {stavka.putanja || '/'} {stavka.velicina ? `· ${formatirajVelicinu(stavka.velicina)}` : ''}
+                        </span>
+                    </span>
+                </label>
+
+                <span className={`flex min-h-11 items-center gap-1.5 text-sitno font-bold ${
+                    !stavka.izabrana ? 'text-tekst-2' : spreman ? 'text-uspeh' : 'text-greska'
+                }`}>
+                    {!stavka.izabrana ? (
+                        <><FaTimes aria-hidden="true" /> Preskočeno</>
+                    ) : spreman ? (
+                        <><FaCheck aria-hidden="true" /> Spremno</>
                     ) : (
-                        <Tooltip title="Označi kao već dodato u arhiv" arrow placement="top">
-                            <button
-                                onClick={() => onPrebaciVecPostoji(stavka.id)}
-                                className="shrink-0 px-1.5 py-0.5 rounded text-[10px] text-gray-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                            >
-                                Označi kao dodat
-                            </button>
-                        </Tooltip>
+                        <><FaExclamationTriangle aria-hidden="true" /> Nedostaju podaci</>
                     )}
-                </div>
-                <p className="text-gray-400 text-xs break-words" title={stavka.putanja}>
-                    {stavka.putanja || '/'} {stavka.velicina ? `· ${formatirajVelicinu(stavka.velicina)}` : ''}
-                </p>
-            </td>
-            <td className="px-2 py-1.5">
-                <CustomSelect
-                    klase="w-full"
-                    opcije={predmeti}
-                    vrednost={stavka.predmet}
-                    podesiSelektovaneOpcije={val => onAzuriraj(stavka.id, { predmet: val })}
-                    labela="Predmet"
-                    imeOpcije="naziv"
-                    nazivPlus="smer"
-                    velicina="small"
-                    zakljucana={!stavka.izabrana}
-                />
-            </td>
-            <td className="px-2 py-1.5">
-                <CustomSelect
-                    klase="w-full"
-                    opcije={tipoviMaterijala}
-                    vrednost={stavka.tip}
-                    podesiSelektovaneOpcije={val => onAzurirajTip(stavka.id, val)}
-                    labela="Tip"
-                    velicina="small"
-                    zakljucana={!stavka.izabrana}
-                />
-            </td>
-            <td className="px-2 py-1.5">
-                <CustomSelect
-                    klase="w-full"
-                    opcije={stavka.podtipovi}
-                    vrednost={stavka.podtip}
-                    podesiSelektovaneOpcije={val => onAzuriraj(stavka.id, { podtip: val })}
-                    labela="Podtip"
-                    zakljucana={!stavka.tip || !stavka.izabrana}
-                    tooltipTekst="Izaberi tip!"
-                    velicina="small"
-                />
-            </td>
-            <td className="px-2 py-1.5">
-                <CustomSelect
-                    klase="w-full"
-                    opcije={skolskeGodine}
-                    vrednost={stavka.skolskaGodina}
-                    podesiSelektovaneOpcije={val => onAzuriraj(stavka.id, { skolskaGodina: val })}
-                    labela="Školska"
-                    velicina="small"
-                    zakljucana={!stavka.izabrana}
-                />
-            </td>
-            <td className="px-3 py-2 text-center">
-                {!stavka.izabrana ? (
-                    <FaTimes className="text-gray-300 mx-auto" size={14} />
-                ) : spreman ? (
-                    <FaCheck className="text-green-500 mx-auto" size={14} />
+                </span>
+
+                {stavka.vecPostoji ? (
+                    <Tooltip title="Označeno kao već dodato — klikni da skineš oznaku" arrow placement="top">
+                        <button
+                            type="button"
+                            onClick={() => onPrebaciVecPostoji(stavka.id)}
+                            className={`${IVICNO_DUGME} border-greska text-greska`}
+                        >
+                            <FaExclamationTriangle size={12} aria-hidden="true" /> Već dodat
+                        </button>
+                    </Tooltip>
                 ) : (
-                    <FaExclamationTriangle className="text-yellow-400 mx-auto" size={14} />
+                    <Tooltip title="Označi kao već dodato u arhiv" arrow placement="top">
+                        <button type="button" onClick={() => onPrebaciVecPostoji(stavka.id)} className={TEKST_DUGME}>
+                            Označi kao dodat
+                        </button>
+                    </Tooltip>
                 )}
-            </td>
-        </tr>
+            </div>
+
+            {stavka.izabrana && (
+                <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-4">
+                    <CustomSelect
+                        klase="min-w-0"
+                        opcije={predmeti}
+                        vrednost={stavka.predmet}
+                        podesiSelektovaneOpcije={val => onAzuriraj(stavka.id, { predmet: val })}
+                        labela="Predmet"
+                        imeOpcije="naziv"
+                        nazivPlus="smer"
+                        velicina="small"
+                    />
+                    <CustomSelect
+                        klase="min-w-0"
+                        opcije={tipoviMaterijala}
+                        vrednost={stavka.tip}
+                        podesiSelektovaneOpcije={val => onAzurirajTip(stavka.id, val)}
+                        labela="Tip"
+                        velicina="small"
+                    />
+                    <CustomSelect
+                        klase="min-w-0"
+                        opcije={stavka.podtipovi}
+                        vrednost={stavka.podtip}
+                        podesiSelektovaneOpcije={val => onAzuriraj(stavka.id, { podtip: val })}
+                        labela="Podtip"
+                        zakljucana={!stavka.tip}
+                        tooltipTekst="Izaberi tip!"
+                        velicina="small"
+                    />
+                    <CustomSelect
+                        klase="min-w-0"
+                        opcije={skolskeGodine}
+                        vrednost={stavka.skolskaGodina}
+                        podesiSelektovaneOpcije={val => onAzuriraj(stavka.id, { skolskaGodina: val })}
+                        labela="Školska godina"
+                        velicina="small"
+                    />
+                </div>
+            )}
+        </li>
     );
 }

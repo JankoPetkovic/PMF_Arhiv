@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 
 use App\Models\Materijal;
 use App\Models\OcenaMaterijala;
+use App\Models\TipMaterijala;
 use App\Models\Korisnik;
 use App\Mail\PrijaviMaterijal;
 use Inertia\Inertia;
@@ -369,6 +370,20 @@ class KontrolerMaterijala extends Controller
         }
 
         return Storage::disk('public')->response($putanja, $materijal->naziv);
+    }
+
+    /**
+     * Stranica jednog materijala: pregled fajla, podaci, radnje i komentari.
+     * Ruta: GET /materijal/{id} (ime: materijali.stranica).
+     */
+    public function stranica(string $id)
+    {
+        $materijal = Materijal::zaPrikazUpit()->findOrFail($id)->zaPrikaz();
+
+        return Inertia::render('StranicaMaterijala', [
+            'materijal' => $materijal,
+            'tipoviMaterijala' => TipMaterijala::all(),
+        ]);
     }
 
     /**

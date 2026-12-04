@@ -19,30 +19,7 @@ class KontrolerPocetneStranice extends Controller
 {
     public function index()
     {
-        $departmani = Departman::with(['smerovi.nivoStudija'])->get();
-
-        $podaci = $departmani->map(function ($departman) {
-            $nivoGrouped = [];
-        
-            foreach ($departman->smerovi as $smer) {
-                $nivo = $smer->nivoStudija->nivo_studija;
-        
-                if (!isset($nivoGrouped[$nivo])) {
-                    $nivoGrouped[$nivo] = [];
-                }
-        
-                $nivoGrouped[$nivo][] = [
-                    'id' => $smer->smer_id,
-                    'naziv' => $smer->naziv_smera,
-                ];
-            }
-        
-            return [
-                'departman_naziv' => $departman->naziv,
-                'departman_id' => $departman->departman_id,
-                'nivo_studija' => $nivoGrouped
-            ];
-        });
+        $podaci = Departman::zaZaglavlje();
 
         $departmani = Departman::all();
         $nivoiStudija = NivoStudija::all();

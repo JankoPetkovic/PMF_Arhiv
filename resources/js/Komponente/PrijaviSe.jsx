@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { FaRegEye, FaRegEyeSlash } from "react-icons/fa";
-import { Tooltip } from "@mui/material";
 import axios from "axios";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { objaviPromenuMaterijala } from "../PomocniAlati/dogadjajiMaterijala";
 import { router } from "@inertiajs/react";
+import { KLASE_POLJA, GLAVNO_DUGME, SPOREDNO_DUGME, TEKST_DUGME } from "../PomocniAlati/klaseFormi";
 
 
 export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvoriResetSifre}) {
@@ -14,6 +14,8 @@ export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvo
     sifra: ""
   })
   const [prikaziSifru, podesiPrikazivanjeSifre] = useState(false);
+  const id = useId();
+  const natpisOka = prikaziSifru ? "Sakrij šifru" : "Prikaži šifru";
 
   const obradiPrijavljivanje = async (e) => {
     e.preventDefault();
@@ -38,68 +40,57 @@ export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvo
 
 
   return (
-    <div className="bg-white p-8 rounded-lg shadow-md w-full max-w-sm">
-        <form onSubmit={obradiPrijavljivanje}>
-          <div className="mb-4">
-            <label className="block text-gray-700 mb-2">Email</label>
+    <div className="flex w-full flex-col gap-3 sm:w-96">
+      <form onSubmit={obradiPrijavljivanje} className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-email`} className="text-sitno font-bold">Email</label>
+          <input
+            id={`${id}-email`}
+            type="email"
+            autoComplete="username"
+            value={podaci.email}
+            onChange={(e) => podesiPodatke({ ...podaci, email: e.target.value })}
+            className={KLASE_POLJA}
+            required
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={`${id}-sifra`} className="text-sitno font-bold">Šifra</label>
+          <div className="relative">
             <input
-              type="email"
-              value={podaci.email}
-              onChange={(e) =>
-                podesiPodatke({
-                  ...podaci,
-                  email: e.target.value
-                })
-              }
-              className="w-full px-3 py-2 border rounded focus:outline-none focus:ring focus:border-blue-300"
+              id={`${id}-sifra`}
+              type={prikaziSifru ? "text" : "password"}
+              autoComplete="current-password"
+              value={podaci.sifra}
+              onChange={(e) => podesiPodatke({ ...podaci, sifra: e.target.value })}
+              className={`${KLASE_POLJA} pr-12`}
               required
             />
-          </div>
-
-          <div className="mb-6 relative">
-            <div className="flex justify-between items-center mb-2">
-              <label className="block text-gray-700">Šifra</label>
-              <button
-                type="button"
-                className="text-sm text-blue-500 hover:underline cursor-pointer"
-                onClick={otvoriResetSifre}
-              >
-                Zaboravili ste šifru?
-              </button>
-            </div>
-            <input
-                type={prikaziSifru ? "text" : "password"}
-                value={podaci.sifra}
-                onChange={(e) =>
-                  podesiPodatke({ ...podaci, sifra: e.target.value })
-                }
-                className="w-full px-3 py-2 border rounded focus:outline-none focus:ring focus:border-blue-300 pr-10"
-                required
-            />
-            <div
-              className="absolute right-3 top-[70%] transform -translate-y-1/2 cursor-pointer text-gray-500"
+            <button
+              type="button"
+              className="absolute top-1/2 right-0 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center text-tekst-2"
               onClick={() => podesiPrikazivanjeSifre(!prikaziSifru)}
-              title={prikaziSifru ? "Sakrij šifru" : "Prikaži šifru"}
+              aria-label={natpisOka}
+              title={natpisOka}
             >
-              {prikaziSifru ? <Tooltip title="Sakrij šifru"><FaRegEye size={20} /> </Tooltip> : <Tooltip title={"Prikaži šifru"}><FaRegEyeSlash size={22}/></Tooltip>}
-            </div>
+              {prikaziSifru ? <FaRegEye size={20} aria-hidden="true" /> : <FaRegEyeSlash size={20} aria-hidden="true" />}
+            </button>
           </div>
-          <button
-            type="submit"
-            className="w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition-colors mb-3 cursor-pointer"
-          >
-            Prijavi se
-          </button>
-        </form>
+        </div>
 
-        <button
-          className="w-full bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600 transition-colors mb-3 cursor-pointer"
-          onClick={() => {
-            otvoriRegistraciju(); 
-          }}
-        >
-          Registruj se
+        <button type="button" className={`${TEKST_DUGME} self-end`} onClick={otvoriResetSifre}>
+          Zaboravili ste šifru?
         </button>
+
+        <button type="submit" className={GLAVNO_DUGME}>
+          Prijavi se
+        </button>
+      </form>
+
+      <button type="button" className={SPOREDNO_DUGME} onClick={() => otvoriRegistraciju()}>
+        Registruj se
+      </button>
     </div>
   );
 }

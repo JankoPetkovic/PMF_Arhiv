@@ -1,4 +1,5 @@
 import { FaPlus, FaTrash } from "react-icons/fa";
+import { KLASE_POLJA, IVICNO_DUGME, TEKST_DUGME } from "../../PomocniAlati/klaseFormi";
 
 export const PRAZNO_PITANJE = () => ({ tekst: "", tip: "jednostruki", obavezno: true, dozvoli_drugo: false, opcije: ["", ""] });
 
@@ -39,119 +40,123 @@ export default function AnketaGraditelj({ stanje, podesiStanje }) {
     const ukloniOpciju = (i, j) =>
         azurirajPitanje(i, { opcije: stanje.pitanja[i].opcije.filter((_, idx) => idx !== j) });
 
+    const kvacica = "h-5 w-5 shrink-0 cursor-pointer accent-parlament";
+    const redKvacice = "flex min-h-11 cursor-pointer items-center gap-2";
+    const dugmeBrisanja = "flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-greska";
+
     return (
-        <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-            <label className="flex items-center gap-2 text-sm font-medium text-gray-700 cursor-pointer">
+        <div className="rounded-pregrada border border-linija bg-glava p-3">
+            <label className={`${redKvacice} font-bold`}>
                 <input
                     type="checkbox"
                     checked={stanje.imaAnketu}
                     onChange={(e) => azuriraj({ imaAnketu: e.target.checked })}
+                    className={kvacica}
                 />
                 Dodaj anketu (poll) uz objavu
             </label>
 
             {stanje.imaAnketu && (
                 <div className="mt-3 flex flex-col gap-3">
-                    <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                        type="text"
+                        aria-label="Naslov ankete"
+                        value={stanje.naslov}
+                        onChange={(e) => azuriraj({ naslov: e.target.value })}
+                        placeholder="Naslov ankete (opciono)"
+                        className={KLASE_POLJA}
+                    />
+                    <label className="flex flex-col gap-1.5 text-sitno font-bold">
+                        Rok trajanja
                         <input
-                            type="text"
-                            value={stanje.naslov}
-                            onChange={(e) => azuriraj({ naslov: e.target.value })}
-                            placeholder="Naslov ankete (opciono)"
-                            className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400"
+                            type="datetime-local"
+                            value={stanje.rok_trajanja}
+                            onChange={(e) => azuriraj({ rok_trajanja: e.target.value })}
+                            className={`${KLASE_POLJA} text-telo font-normal`}
                         />
-                        <div className="flex flex-col">
-                            <span className="text-[10px] text-gray-400 uppercase">Rok trajanja</span>
-                            <input
-                                type="datetime-local"
-                                value={stanje.rok_trajanja}
-                                onChange={(e) => azuriraj({ rok_trajanja: e.target.value })}
-                                className="border border-gray-300 rounded-lg px-2 py-1 text-sm focus:outline-none focus:border-blue-400"
-                            />
-                        </div>
-                    </div>
+                    </label>
 
-                    <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                    <label className={redKvacice}>
                         <input
                             type="checkbox"
                             checked={stanje.dozvoli_vise}
                             onChange={(e) => azuriraj({ dozvoli_vise: e.target.checked })}
+                            className={kvacica}
                         />
                         Dozvoli da isti korisnik popuni više puta
                     </label>
 
                     {stanje.pitanja.map((p, i) => (
-                        <div key={i} className="border border-gray-200 rounded-lg p-3 bg-white">
-                            <div className="flex items-start gap-2">
-                                <input
-                                    type="text"
-                                    value={p.tekst}
-                                    onChange={(e) => azurirajPitanje(i, { tekst: e.target.value })}
-                                    placeholder={`Pitanje ${i + 1}`}
-                                    className="flex-1 border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400"
-                                />
-                                <select
-                                    value={p.tip}
-                                    onChange={(e) => azurirajPitanje(i, { tip: e.target.value })}
-                                    className="border border-gray-300 rounded-lg px-2 py-1.5 text-sm bg-white cursor-pointer"
-                                >
-                                    <option value="jednostruki">Jedan izbor</option>
-                                    <option value="visestruki">Više izbora</option>
-                                    <option value="slobodan">Slobodan unos</option>
-                                </select>
+                        <div key={i} className="flex flex-col gap-2 rounded-pregrada border border-linija bg-list p-3">
+                            <div className="flex items-center justify-between gap-2">
+                                <b className="font-naslov text-h3">Pitanje {i + 1}</b>
                                 {stanje.pitanja.length > 1 && (
-                                    <button type="button" onClick={() => ukloniPitanje(i)} className="text-red-400 hover:text-red-600 p-1.5 cursor-pointer">
-                                        <FaTrash size={13} />
+                                    <button type="button" aria-label={`Ukloni pitanje ${i + 1}`} title="Ukloni pitanje" onClick={() => ukloniPitanje(i)} className={dugmeBrisanja}>
+                                        <FaTrash size={14} aria-hidden="true" />
                                     </button>
                                 )}
                             </div>
+                            <input
+                                type="text"
+                                aria-label={`Tekst pitanja ${i + 1}`}
+                                value={p.tekst}
+                                onChange={(e) => azurirajPitanje(i, { tekst: e.target.value })}
+                                placeholder="Tekst pitanja"
+                                className={`${KLASE_POLJA} font-bold`}
+                            />
+                            <select
+                                aria-label="Vrsta odgovora"
+                                value={p.tip}
+                                onChange={(e) => azurirajPitanje(i, { tip: e.target.value })}
+                                className={`${KLASE_POLJA} cursor-pointer`}
+                            >
+                                <option value="jednostruki">Jedan izbor</option>
+                                <option value="visestruki">Više izbora</option>
+                                <option value="slobodan">Slobodan unos</option>
+                            </select>
 
-                            <div className="flex flex-wrap items-center gap-4 mt-2 text-xs text-gray-600">
-                                <label className="flex items-center gap-1.5 cursor-pointer">
-                                    <input type="checkbox" checked={p.obavezno} onChange={(e) => azurirajPitanje(i, { obavezno: e.target.checked })} />
+                            <div className="flex flex-wrap items-center gap-x-5 text-sitno">
+                                <label className={redKvacice}>
+                                    <input type="checkbox" checked={p.obavezno} onChange={(e) => azurirajPitanje(i, { obavezno: e.target.checked })} className={kvacica} />
                                     Obavezno
                                 </label>
                                 {p.tip !== "slobodan" && (
-                                    <label className="flex items-center gap-1.5 cursor-pointer">
-                                        <input type="checkbox" checked={p.dozvoli_drugo} onChange={(e) => azurirajPitanje(i, { dozvoli_drugo: e.target.checked })} />
+                                    <label className={redKvacice}>
+                                        <input type="checkbox" checked={p.dozvoli_drugo} onChange={(e) => azurirajPitanje(i, { dozvoli_drugo: e.target.checked })} className={kvacica} />
                                         Dozvoli „Drugo"
                                     </label>
                                 )}
                             </div>
 
                             {p.tip !== "slobodan" && (
-                                <div className="mt-2 flex flex-col gap-1.5 pl-1">
+                                <div className="flex flex-col gap-2">
                                     {p.opcije.map((o, j) => (
                                         <div key={j} className="flex items-center gap-2">
-                                            <span className="text-gray-300 text-xs">{j + 1}.</span>
                                             <input
                                                 type="text"
+                                                aria-label={`Opcija ${j + 1}`}
                                                 value={o}
                                                 onChange={(e) => azurirajOpciju(i, j, e.target.value)}
                                                 placeholder={`Opcija ${j + 1}`}
-                                                className="flex-1 border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-400"
+                                                className={`${KLASE_POLJA} min-w-0`}
                                             />
                                             {p.opcije.length > 1 && (
-                                                <button type="button" onClick={() => ukloniOpciju(i, j)} className="text-gray-300 hover:text-red-500 cursor-pointer">
-                                                    <FaTrash size={11} />
+                                                <button type="button" aria-label={`Ukloni opciju ${j + 1}`} title="Ukloni opciju" onClick={() => ukloniOpciju(i, j)} className={dugmeBrisanja}>
+                                                    <FaTrash size={12} aria-hidden="true" />
                                                 </button>
                                             )}
                                         </div>
                                     ))}
-                                    <button type="button" onClick={() => dodajOpciju(i)} className="self-start text-xs text-blue-500 hover:text-blue-700 cursor-pointer mt-0.5">
-                                        + Dodaj opciju
+                                    <button type="button" onClick={() => dodajOpciju(i)} className={`${TEKST_DUGME} self-start`}>
+                                        Dodaj opciju
                                     </button>
                                 </div>
                             )}
                         </div>
                     ))}
 
-                    <button
-                        type="button"
-                        onClick={dodajPitanje}
-                        className="self-start flex items-center gap-1.5 text-sm text-blue-600 hover:text-blue-800 cursor-pointer"
-                    >
-                        <FaPlus size={11} /> Dodaj pitanje
+                    <button type="button" onClick={dodajPitanje} className={`${IVICNO_DUGME} border-dashed bg-list`}>
+                        <FaPlus size={11} aria-hidden="true" /> Dodaj pitanje
                     </button>
                 </div>
             )}

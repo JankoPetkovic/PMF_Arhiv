@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import CustomSelect from "./Alati/CustomSelect";
 import { koristiGlobalniKontekst } from "../Konteksti";
 import { useMetapodaciMaterijala } from "../PomocniAlati/Hooks/useMetapodaciMaterijala";
@@ -37,6 +37,7 @@ export default function DialogIzmenaMaterijala({ materijal, podesiPrikazDialoga 
     });
 
     const [naziv, podesiNaziv] = useState(materijal.naziv);
+    const idNaziva = useId();
     const [sacuvavanje, podesiSacuvavanje] = useState(false);
 
     const mozeSnimiti = () =>
@@ -66,22 +67,23 @@ export default function DialogIzmenaMaterijala({ materijal, podesiPrikazDialoga 
     };
 
     return (
-        <div className="w-full sm:w-[480px] space-y-4">
-            <div className="border border-gray-200 rounded-lg p-3 bg-gray-50">
-                <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">Smer</p>
-                <p className="font-medium text-gray-800">{smer?.naziv_smera}</p>
-                <p className="text-sm text-gray-500 mt-0.5">{materijal.departman} · {materijal.nivo_studija}</p>
+        <div className="w-full space-y-4">
+            <div className="rounded-polje border border-linija p-3">
+                <p className="text-sitno font-bold text-tekst-2">Smer</p>
+                <p className="font-bold">{smer?.naziv_smera}</p>
+                <p className="text-sitno text-tekst-2">{materijal.departman} · {materijal.nivo_studija}</p>
             </div>
 
-            <div>
-                <label className="block text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1.5">
+            <div className="flex flex-col gap-1.5">
+                <label htmlFor={idNaziva} className="text-sitno font-bold">
                     Naziv materijala
                 </label>
                 <input
+                    id={idNaziva}
                     type="text"
                     value={naziv}
                     onChange={e => podesiNaziv(e.target.value)}
-                    className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400"
+                    className="h-11.5 w-full rounded-polje border border-linija-polja bg-list px-3 text-tekst"
                 />
             </div>
 
@@ -146,13 +148,10 @@ export default function DialogIzmenaMaterijala({ materijal, podesiPrikazDialoga 
 
             <div className="flex justify-end pt-1">
                 <button
+                    type="button"
                     onClick={obradiIzmenu}
                     disabled={!mozeSnimiti() || sacuvavanje}
-                    className={`px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                        mozeSnimiti() && !sacuvavanje
-                            ? 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    }`}
+                    className="min-h-12 cursor-pointer rounded-dugme bg-brend px-7 font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                     {sacuvavanje ? 'Čuvanje...' : 'Sačuvaj izmene'}
                 </button>

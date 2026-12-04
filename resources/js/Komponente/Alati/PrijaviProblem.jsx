@@ -1,8 +1,10 @@
 import axios from 'axios';
-import { useState } from 'react';
+import { useId, useState } from 'react';
+import { GLAVNO_DUGME } from '../../PomocniAlati/klaseFormi';
 export default function PrijaviProblem({podesiPrikazDialoga, materijalId=false}){
 
     const [opisPrijave, podesiOpisPrijave] = useState('');
+    const id = useId();
 
     const prijavi = () => {
         if(opisPrijave){
@@ -20,20 +22,19 @@ export default function PrijaviProblem({podesiPrikazDialoga, materijalId=false})
     }
 
     return(
-       <div className="bg-white p-6 rounded-lg shadow-lg flex flex-col gap-2">
-            <textarea 
-                className='border-1 rounded-xl p-1'
-                placeholder='Opiši problem' 
-                id='opisPrijave' 
-                name='opisPrijave' 
-                rows="4" cols="50"
-                onChange={(e) => podesiOpisPrijave(e.target.value)}/>
-            <div className="flex self-end">
-                <button 
-                    onClick={()=>{
-                        prijavi()
-                    }}
-                    className="block mt-4 px-4 py-2 bg-orange-500 text-white rounded-md cursor-pointer">
+        <div className="flex w-full flex-col gap-3 sm:w-[28rem]">
+            <div className="flex flex-col gap-1.5">
+                <label htmlFor={id} className="text-sitno font-bold">Opiši problem</label>
+                <textarea
+                    className="min-h-32 w-full resize-y rounded-polje border border-linija-polja bg-list p-3 text-tekst"
+                    id={id}
+                    name="opisPrijave"
+                    rows="4"
+                    onChange={(e) => podesiOpisPrijave(e.target.value)}
+                />
+            </div>
+            <div className="flex flex-col sm:flex-row sm:justify-end">
+                <button type="button" onClick={prijavi} className={GLAVNO_DUGME}>
                     Pošalji prijavu
                 </button>
             </div>

@@ -28,19 +28,20 @@ export default function EditorTeksta({ vrednost, podesiVrednost, placeholder = "
             onMouseDown={(e) => e.preventDefault()} // ne gubi selekciju u textarea
             onClick={onClick}
             title={naslov}
-            className="w-7 h-7 flex items-center justify-center rounded text-gray-600 hover:bg-gray-200 cursor-pointer"
+            aria-label={naslov}
+            className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-polje hover:bg-glava"
         >
             {deca}
         </button>
     );
 
     return (
-        <div className="border border-gray-300 rounded-lg overflow-hidden focus-within:border-blue-400">
-            <div className="flex items-center gap-1 bg-gray-50 border-b border-gray-200 px-2 py-1">
+        <div className="overflow-hidden rounded-polje border border-linija-polja bg-list">
+            <div role="toolbar" aria-label="Oblikovanje teksta" className="flex flex-wrap items-center gap-1 border-b border-linija px-1">
                 {dugme(() => omotaj("**"), "Masno (**tekst**)", <FaBold size={12} />)}
                 {dugme(() => omotaj("*"), "Kurziv (*tekst*)", <FaItalic size={12} />)}
                 {dugme(() => omotaj("__"), "Podvučeno (__tekst__)", <FaUnderline size={12} />)}
-                <span className="ml-auto text-[10px] text-gray-400">**masno** · *kurziv* · __podvučeno__</span>
+                <span className="ml-auto px-2 text-xs text-tekst-2">**masno** · *kurziv* · __podvučeno__</span>
             </div>
             <textarea
                 ref={ref}
@@ -48,7 +49,8 @@ export default function EditorTeksta({ vrednost, podesiVrednost, placeholder = "
                 onChange={(e) => podesiVrednost(e.target.value)}
                 rows={rows}
                 placeholder={placeholder}
-                className="w-full px-3 py-2 text-sm focus:outline-none resize-y"
+                aria-label="Tekst"
+                className="w-full resize-y bg-list px-3 py-2"
             />
         </div>
     );

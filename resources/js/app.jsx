@@ -5,6 +5,16 @@ import { createInertiaApp } from "@inertiajs/react";
 import '../css/app.css';
 import { GlobalniProvider } from './Konteksti';
 import { ToastContainer } from 'react-toastify';
+import { ThemeProvider } from '@mui/material/styles';
+import { useTema } from './PomocniAlati/Hooks/useTema';
+import { napraviMuiTemu } from './PomocniAlati/muiTema';
+
+function OmotacTeme({ children }) {
+  const { tema } = useTema();
+  const muiTema = React.useMemo(() => napraviMuiTemu(tema), [tema]);
+
+  return <ThemeProvider theme={muiTema}>{children}</ThemeProvider>;
+}
 
 createInertiaApp({
   resolve: name => {
@@ -14,6 +24,7 @@ createInertiaApp({
   setup({ el, App, props }) {
     createRoot(el).render(
       <React.StrictMode>
+        <OmotacTeme>
         <GlobalniProvider>
           <App {...props} />
           <ToastContainer   
@@ -26,6 +37,7 @@ createInertiaApp({
                 theme="colored"
             />
         </GlobalniProvider>
+        </OmotacTeme>
       </React.StrictMode>
     );
   },

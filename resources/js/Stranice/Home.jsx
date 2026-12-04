@@ -1,4 +1,3 @@
-import Departmani from "../Komponente/Departmani"
 import Navbar from "../Komponente/Alati/Navbar";
 import { useEffect, useState } from "react";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
@@ -37,16 +36,11 @@ export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoi
 
     
     <div className="relative z-10">
-      <Navbar />
-      <div className="max-w-7xl w-full mx-auto px-4">
-        <div className="relative z-50 mt-20 bg-white/70 backdrop-blur-sm rounded-xl shadow-lg">
-          <Departmani smerovi={smerovi} />
-        </div>
-      </div>
-      <div className="mt-6 max-w-[90vw] mx-auto">
-        {prikaziParlament && <CarouselParlamenta objave={najnovijeObjave} />}
+      <Navbar smerovi={smerovi} />
+      <main className="mx-auto flex max-w-[1640px] flex-col gap-5 px-3 pt-4 pb-16 sm:gap-8 sm:px-6 sm:pt-7">
         <PrikazMaterijala materijali={dostupniMaterijali.data} tekst={tekstMaterijala} />
-      </div>
+        {prikaziParlament && <CarouselParlamenta objave={najnovijeObjave} />}
+      </main>
     </div>
   </div>
 

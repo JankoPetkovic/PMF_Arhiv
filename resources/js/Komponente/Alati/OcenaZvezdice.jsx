@@ -1,16 +1,16 @@
 import { useState } from "react";
-import { FaStar } from "react-icons/fa";
+import { FaRegStar, FaStar } from "react-icons/fa";
 
 // Jedna zvezdica sa delimičnim popunjavanjem (popunjenost 0..1).
 function Zvezda({ popunjenost, velicina }) {
     return (
         <span className="relative inline-block" style={{ width: velicina, height: velicina, lineHeight: 0 }}>
-            <FaStar size={velicina} className="text-gray-300" />
+            <FaRegStar size={velicina} className="text-[#8a8f99]" />
             <span
                 className="absolute top-0 left-0 overflow-hidden"
                 style={{ width: `${Math.max(0, Math.min(1, popunjenost)) * 100}%`, height: velicina, lineHeight: 0 }}
             >
-                <FaStar size={velicina} className="text-amber-400" />
+                <FaStar size={velicina} className="text-zvezda" />
             </span>
         </span>
     );
@@ -37,7 +37,7 @@ export default function OcenaZvezdice({ prosek = 0, broj = 0, moja = null, naOce
                             onClick={() => naOceni(i)}
                             title={`Oceni ${i}`}
                             aria-label={`Oceni ${i}`}
-                            className="cursor-pointer transition-transform hover:scale-125 px-px"
+                            className="cursor-pointer px-px py-1 transition-transform hover:scale-125"
                             style={{ lineHeight: 0 }}
                         >
                             {zvezda}
@@ -47,7 +47,7 @@ export default function OcenaZvezdice({ prosek = 0, broj = 0, moja = null, naOce
                     );
                 })}
             </div>
-            <span className="text-[11px] text-gray-500 whitespace-nowrap">
+            <span className="text-[13px] whitespace-nowrap text-tekst-2">
                 {broj > 0 ? `${Number(prosek).toFixed(1)} (${broj})` : "Nema ocena"}
             </span>
         </div>

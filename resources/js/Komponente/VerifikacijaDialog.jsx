@@ -4,6 +4,7 @@ import { MdVerified } from "react-icons/md";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import PotvrdaVerifikacijeKodom from "./PotvrdaVerifikacijeKodom";
+import { KLASE_POLJA } from "../PomocniAlati/klaseFormi";
 
 export default function VerifikacijaDialog({podesiPrikazDialoga}) {
 
@@ -56,17 +57,37 @@ export default function VerifikacijaDialog({podesiPrikazDialoga}) {
 
     const dugmeVerifikacije = (tekst) => (
         <button
-            className="bg-green-500 rounded-lg p-1 text-white cursor-pointer hover:scale-110 transition-transform duration-200"
+            type="button"
+            className="min-h-11 cursor-pointer rounded-dugme bg-akcija-objavi px-5 font-bold text-white hover:brightness-110"
             onClick={posaljiKod}
         >
             {tekst}
         </button>
     );
 
+    const redStatusa = (bojaTeksta, tekst, tekstDugmeta) => (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className={`flex items-center gap-2 font-bold ${bojaTeksta}`}>
+                <MdVerified size={30} aria-hidden="true" className="shrink-0" />
+                {tekst}
+            </div>
+            {dugmeVerifikacije(tekstDugmeta)}
+        </div>
+    );
+
+    const prikazStatusa = () => {
+        const { verifikovan, statusVerifikacije: opis } = statusVerifikacije;
+        if (opis === undefined) return null;
+        if (!opis) return redStatusa('text-tekst-2', 'Korisnik nije verifikovan', 'Verifikuj se');
+        if (verifikovan) return redStatusa('text-uspeh', `Verifikacija važi do: ${opis}`, 'Produži verifikaciju');
+        if (opis == "Korisnik se ne nalazi u bazi podataka") return redStatusa('text-tekst-2', opis, 'Verifikuj se');
+        return redStatusa('text-greska', `Verifikacija je istekla: ${opis}`, 'Produži verifikaciju');
+    };
+
     return(
-        <div className="p-5 flex flex-col gap-4">
-            <div className="flex items-center gap-2">
-                <label htmlFor="email">
+        <div className="flex w-full flex-col gap-4 sm:w-[30rem]">
+            <div className="flex flex-col gap-1.5">
+                <label htmlFor="email" className="text-sitno font-bold">
                     Unesite PMF mail adresu:
                 </label>
                 <input
@@ -76,60 +97,21 @@ export default function VerifikacijaDialog({podesiPrikazDialoga}) {
                     onChange={(e) => {
                         podesiUnetuMailAdresu(e.target.value);
                     }}
-                    className="border border-gray-400 rounded-lg p-2 w-60"
+                    className={KLASE_POLJA}
                     placeholder={"ime.prezime@" + import.meta.env.VITE_STUDENTSKI_EMAIL}
                 />
             </div>
-            <div>
+            <div aria-live="polite">
                 {ucitavaSe ? (
-                    <div className="flex justify-center items-center gap-2 text-blue-500">
-                        <div className="animate-spin rounded-full h-6 w-6 border-t-2 border-b-2 border-blue-500" />
+                    <div className="flex items-center justify-center gap-2 font-bold">
+                        <div className="h-6 w-6 animate-spin rounded-full border-t-2 border-b-2 border-tekst" />
                         Proveravam verifikaciju...
                     </div>
-                ) : (
-                    statusVerifikacije.statusVerifikacije !== undefined && (
-                        statusVerifikacije.statusVerifikacije ? (
-                            statusVerifikacije.verifikovan ? (
-                                <div className="flex justify-between"> 
-                                    <div className="flex gap-2 items-center text-green-600">
-                                        <MdVerified className="text-green-500" size={30} />
-                                        Verifikacija važi do: {statusVerifikacije.statusVerifikacije}
-                                    </div>
-                                    {dugmeVerifikacije("Produži verifikaciju")}
-                                </div>
-                            ) : ( statusVerifikacije.statusVerifikacije == "Korisnik se ne nalazi u bazi podataka" ? 
-                                <div className="flex justify-between gap-2 items-center"> 
-                                    <div className="flex gap-2 items-center text-gray-600">
-                                        <MdVerified className="text-gray-500" size={30} />
-                                        {statusVerifikacije.statusVerifikacije}
-                                    </div>
-                                    {dugmeVerifikacije("Verifikuj se")}
-                                </div>
-                                : 
-                                <div className="flex justify-between gap-2 items-center">
-                                    <div className="flex gap-2 items-center text-red-600">
-                                        <MdVerified className="text-red-500" size={30} />
-                                        Verifikacija je istekla: {statusVerifikacije.statusVerifikacije}
-                                    </div>
-                                    {dugmeVerifikacije("Produži verifikaciju")}
-                                </div>
-                                
-                            )
-                        ) : (
-                            <div className="flex justify-between gap-2 items-center"> 
-                                <div className="flex gap-2 items-center text-gray-600">
-                                    <MdVerified className="text-gray-500" size={30} />
-                                    Korisnik nije verifikovan
-                                </div>
-                                {dugmeVerifikacije("Verifikuj se")}
-                            </div>
-                        )
-                    )
-                )}
+                ) : prikazStatusa()}
             </div>
 
             {cekaKod && (
-                <div className="border-t pt-4">
+                <div className="border-t border-linija pt-4">
                     <PotvrdaVerifikacijeKodom
                         email={unetaMailAdresa}
                         naPonovnoSlanje={posaljiKod}

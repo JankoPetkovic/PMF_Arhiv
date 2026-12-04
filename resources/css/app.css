@@ -6,10 +6,68 @@
 @source "../**/*.js";
 @source "../**/*.vue";
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/* PMF Arhiv: „Registrator“ (B2) */
 
-    --shadow-card: 12px 12px 14px -1px rgba(0, 0, 0, 0.1);
-    --height-content-panel: 66.6667vh;
+/* boje koje menja tema; data-tema stoji na <html> */
+:root {
+  --pozadina:#b9d3ea; --glava:#e4e4e6; --list:#ffffff; --staklo:rgb(255 255 255 / .93);
+  --tekst:#14161a; --tekst-2:#4c515a; --linija:#d3d6db; --linija-polja:#6f747e;
+  --uspeh:#0d6e43; --greska:#b80d0d; --veza:#1d4ed8;
+  color-scheme: light;
+}
+[data-tema="tamna"] {
+  --pozadina:#16222f; --glava:#1b1d21; --list:#222429; --staklo:rgb(34 36 41 / .94);
+  --tekst:#f2f3f5; --tekst-2:#bcc0c8; --linija:#3a3d44; --linija-polja:#858a94;
+  --uspeh:#5fd49b; --greska:#ff8f87; --veza:#8ab4ff;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-pozadina:var(--pozadina); --color-glava:var(--glava);
+  --color-list:var(--list); --color-staklo:var(--staklo);
+  --color-tekst:var(--tekst); --color-tekst-2:var(--tekst-2);
+  --color-linija:var(--linija); --color-linija-polja:var(--linija-polja);
+  --color-uspeh:var(--uspeh); --color-greska:var(--greska); --color-veza:var(--veza);
+}
+
+@theme {
+  /* iste u obe teme; na svima ide beli tekst */
+  --color-brend:#c40f0f;
+  --color-dep-biologija:#3f6212; --color-dep-geografija:#0a6477;
+  --color-dep-matematika:#a8430a; --color-dep-racunarstvo:#1f4bd8;
+  --color-dep-fizika:#6a2ea8;    --color-dep-hemija:#0b6e4f;
+  --color-akcija-objavi:#0f7a4a; --color-akcija-drive:#7e22ce;
+  --color-akcija-korisnici:#414b5a; --color-akcija-pomoc:#b80d0d;
+  --color-akcija-profil:#1d4ed8; --color-akcija-tema:#565b66;
+  --color-parlament:#8a5a00;
+  --color-zvezda:#b36b00;
+
+  --font-sans:"Sofia Sans", ui-sans-serif, system-ui, sans-serif;
+  --shadow-card:12px 12px 14px -1px rgba(0, 0, 0, 0.1);
+  --height-content-panel:66.6667vh;
+
+  --font-naslov:"Sofia Sans Extra Condensed", "Sofia Sans", sans-serif;
+
+  --text-h1:clamp(2.25rem, 5vw, 3.75rem); --text-h1--line-height:1;
+  --text-h2:1.875rem; --text-h2--line-height:1.1;
+  --text-h3:1.5rem;   --text-h3--line-height:1.15;
+  --text-telo:1rem;   --text-telo--line-height:1.55;
+  --text-sitno:0.875rem; --text-sitno--line-height:1.45;
+
+  --radius-kartica:4px;  /* gornji uglovi kartice materijala */
+  --radius-polje:10px;
+  --radius-pregrada:12px; /* samo gornji uglovi */
+  --radius-ploca:14px;
+  --radius-dugme:9999px;
+
+  --shadow-kartica:0 8px 20px -12px rgb(0 0 0 / .45);
+  --shadow-padajuci:0 20px 40px -16px rgb(0 0 0 / .5);
+}
+
+@layer base {
+  body { background-color: var(--pozadina); color: var(--tekst); }
+  h1, h2, h3 { font-family: var(--font-naslov); font-weight: 800; }
+  :focus-visible { outline: 3px solid var(--veza); outline-offset: 2px; }
+  /* Podrazumevana boja (50% teksta) nema dovoljan kontrast. */
+  ::placeholder { color: var(--tekst-2); opacity: 1; }
 }

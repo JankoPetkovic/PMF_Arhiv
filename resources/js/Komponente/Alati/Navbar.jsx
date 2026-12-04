@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import Logo from "./Logo";
+import BurgerMenu from "./BurgerMenu";
+import Departmani from "../Departmani";
+import { useTema } from "../../PomocniAlati/Hooks/useTema";
 import { FaRegUserCircle } from "react-icons/fa";
-import { MdVerified, MdLogout  } from "react-icons/md";
+import { MdLogout, MdContrast } from "react-icons/md";
 import Dialog from "../Dialog";
 import ObjavaMaterijala from "../../Stranice/ObjavaMaterijala";
 import { FaUpload, FaGoogleDrive, FaBullhorn, FaUsersCog } from "react-icons/fa";
@@ -17,15 +20,18 @@ import { prikaziToastNotifikaciju } from "../../PomocniAlati/ToastNotifikacijaSe
 import TipToastNotifikacije from "../../PomocniAlati/TipToastNotifikacije";
 
 
-export default function Navbar()
-{   
+export default function Navbar({ smerovi })
+{
+    const { tema, promeniTemu } = useTema();
     const [prikaziDialogDodavanja, podesiPrikazDialogaDodavanja] = useState(false);
     const [prikazDialogaVerifikacije, podesiPrikazDialogaVerifikacije] = useState(false);
     const [prikazDialogaPodrske, podesiPrikazDialogaPodrske] = useState(false);
     const [prikazDialogaPrijave, podesiPrikazDialogaPrijave] = useState(false);
     const [prikazDialogaRegistracije, podesiPrikazDialogaRegistracije] = useState(false);
     const [ekranPrijave, podesiEkranPrijave] = useState('prijava'); // 'prijava' | 'reset-sifre'
-    const { ulogovanKorisnik, prikaziParlament } = usePage().props;
+    const { ulogovanKorisnik, prikaziParlament, departmaniZaglavlja } = usePage().props;
+    // Početna prosleđuje `smerovi`; ostale stranice koriste deljeni prop.
+    const departmani = smerovi ?? departmaniZaglavlja;
     const { url } = usePage();
     const naKorisnickojStranici = /^\/korisnik\/\d+$/.test(url);
 
@@ -66,111 +72,98 @@ export default function Navbar()
         if (!vrednost) podesiEkranPrijave('prijava');
     };
 
+    const verifikovan = ulogovanKorisnik?.status_verifikacije?.verifikovan;
+    const jeAdmin = ulogovanKorisnik?.uloga === 'Admin';
+
+    // Redosled je redosled na ekranu. `uMeniju` na telefonu ide u meni.
+    const radnje = [
+        ulogovanKorisnik && {
+            natpis: verifikovan ? 'Objavi materijal' : 'Verifikacija potrebna',
+            Ikonica: FaUpload,
+            boja: verifikovan ? 'bg-akcija-objavi' : 'bg-akcija-tema',
+            klik: verifikovan
+                ? () => podesiPrikazDialogaDodavanja(true)
+                : () => prikaziToastNotifikaciju("Za objavu materijala je potrebana verifikacija. Posetite Vaš profil.", TipToastNotifikacije.Info),
+        },
+        jeAdmin && {
+            natpis: 'Drive import',
+            Ikonica: FaGoogleDrive,
+            boja: 'bg-akcija-drive',
+            klik: () => router.visit('/admin/import-drive'),
+            uMeniju: true,
+        },
+        jeAdmin && {
+            natpis: 'Administracija korisnika',
+            Ikonica: FaUsersCog,
+            boja: 'bg-akcija-korisnici',
+            klik: () => router.visit('/admin/korisnici'),
+            uMeniju: true,
+        },
+        prikaziParlament && {
+            natpis: 'Objave parlamenta',
+            Ikonica: FaBullhorn,
+            boja: 'bg-parlament',
+            klik: () => router.visit('/parlament'),
+            uMeniju: true,
+        },
+        {
+            natpis: 'Podrška',
+            Ikonica: BiSupport,
+            boja: 'bg-akcija-pomoc',
+            klik: () => podesiPrikazDialogaPodrske(true),
+        },
+        !naKorisnickojStranici && {
+            natpis: ulogovanKorisnik ? 'Korisnički profil' : 'Prijavi se',
+            Ikonica: FaRegUserCircle,
+            boja: 'bg-akcija-profil',
+            klik: obradiKlikProfila,
+        },
+        naKorisnickojStranici && ulogovanKorisnik && {
+            natpis: 'Odjavi se',
+            Ikonica: MdLogout,
+            boja: 'bg-akcija-profil',
+            klik: odjaviKorisnika,
+        },
+        {
+            natpis: tema === 'tamna' ? 'Uključi svetlu temu' : 'Uključi tamnu temu',
+            Ikonica: MdContrast,
+            boja: 'bg-akcija-tema',
+            klik: promeniTemu,
+        },
+    ].filter(Boolean);
+
+    const stavkeMenija = radnje.filter((radnja) => radnja.uMeniju);
+
     return(
-        <div className="bg-zinc-200 flex justify-between items-center">
-            <div className="w-30 ml-5">
+        <header className="relative z-40 flex flex-wrap items-stretch gap-x-4 bg-glava px-2.5 md:px-6">
+            <div className="flex w-23 flex-none items-center py-2">
                 <Logo/>
             </div>
 
-            <div className="flex flex-row justify-end items-center gap-2 mr-5">
-                {ulogovanKorisnik && (
-                    ulogovanKorisnik?.status_verifikacije?.verifikovan ?
-                    (
-                        <Tooltip title="Objavi materijal" arrow>
-                            <div
-                                className='border-2 rounded-lg p-2 border-emerald-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                                onClick={() => podesiPrikazDialogaDodavanja(true)}
-                            >
-                                <FaUpload className='text-emerald-500' size={30} />
-                            </div>
-                        </Tooltip>
-                    ) : (
-                        <Tooltip title="Verifikacija potrebna" arrow>
-                            <div
-                                className='border-2 rounded-lg p-2 border-gray-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                                onClick={() => prikaziToastNotifikaciju("Za objavu materijala je potrebana verifikacija. Posetite Vaš profil.", TipToastNotifikacije.Info)}
-                            >
-                                <FaUpload className='text-gray-500' size={30} />
-                            </div>
-                        </Tooltip>
-                        )
-                )}
+            {departmani && (
+                <Departmani
+                    smerovi={departmani}
+                    className="order-last -mx-2.5 grid w-[calc(100%+1.25rem)] grid-cols-3 gap-1 border-t border-linija px-2 pt-2 md:order-none md:mx-0 md:flex md:w-auto md:min-w-0 md:flex-[999_1_720px] md:flex-wrap md:items-end md:self-end md:border-t-0 md:p-0"
+                />
+            )}
 
-                {prikaziParlament && (
-                    <Tooltip title="Objave parlamenta" arrow>
-                        <div
-                            className='border-2 rounded-lg p-2 border-amber-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                            onClick={() => router.visit('/parlament')}
+            <div role="group" aria-label="Radnje" className="ml-auto flex items-end gap-1 self-end">
+                {radnje.map(({ natpis, Ikonica, boja, klik, uMeniju }) => (
+                    <Tooltip key={natpis} title={natpis} arrow>
+                        <button
+                            type="button"
+                            aria-label={natpis}
+                            onClick={klik}
+                            className={`${uMeniju ? 'hidden md:flex' : 'flex'} ${boja} h-11 w-11 cursor-pointer items-center justify-center rounded-t-polje text-white transition-[filter] hover:brightness-115`}
                         >
-                            <FaBullhorn className='text-amber-500' size={30} />
-                        </div>
+                            <Ikonica size={20} aria-hidden="true"/>
+                        </button>
                     </Tooltip>
-                )}
-
-                {ulogovanKorisnik?.uloga === 'Admin' && (
-                    <Tooltip title="Drive import" arrow>
-                        <div
-                            className='border-2 rounded-lg p-2 border-purple-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                            onClick={() => router.visit('/admin/import-drive')}
-                        >
-                            <FaGoogleDrive className='text-purple-500' size={30} />
-                        </div>
-                    </Tooltip>
-                )}
-
-                {ulogovanKorisnik?.uloga === 'Admin' && (
-                    <Tooltip title="Administracija korisnika" arrow>
-                        <div
-                            className='border-2 rounded-lg p-2 border-slate-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                            onClick={() => router.visit('/admin/korisnici')}
-                        >
-                            <FaUsersCog className='text-slate-600' size={30} />
-                        </div>
-                    </Tooltip>
-                )}
-
-                <Tooltip title="Podrška" arrow>
-                    <div
-                        className='border-2 rounded-lg p-2 border-red-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                        onClick={() => podesiPrikazDialogaPodrske(true)}
-                    >
-                        <BiSupport className='text-red-500' size={30} />
-                    </div>
-                </Tooltip>
-
-                {/* <Tooltip title="Verifikacija" arrow>
-                    <div
-                        className='border-2 rounded-lg p-2 border-yellow-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                        onClick={() => podesiPrikazDialogaVerifikacije(true)}
-                    >
-                        <MdVerified className='text-yellow-500' size={30} />
-                    </div>
-                </Tooltip> */}
-
-                {!naKorisnickojStranici && (
-                    <Tooltip title={ulogovanKorisnik ? "Korisnički profil" : "Prijavi se"} arrow>
-                        <div
-                            className='border-2 rounded-lg p-2 border-blue-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                            onClick={obradiKlikProfila}
-                        >
-                            <FaRegUserCircle className='text-blue-500' size={30} />
-                        </div>
-                    </Tooltip>
-                )}
-
-                {naKorisnickojStranici && ulogovanKorisnik && (
-                    <Tooltip title="Odjavi se" arrow>
-                        <div
-                            className='border-2 rounded-lg p-2 border-blue-500 cursor-pointer hover:scale-110 transition-transform duration-200'
-                            onClick={odjaviKorisnika}
-                        >
-                            <MdLogout className='text-blue-500' size={30} />
-                        </div>
-                    </Tooltip>
-                )}
+                ))}
+                {stavkeMenija.length > 0 && <BurgerMenu stavke={stavkeMenija}/>}
             </div>
 
-            <Dialog naslov={'Objavi Materijal'} prikaziDialog={prikaziDialogDodavanja} podesiPrikaziDialog={podesiPrikazDialogaDodavanja} sadrzaj={<ObjavaMaterijala podesiPrikazDialoga={podesiPrikazDialogaDodavanja}/>}/>
+            <Dialog naslov={'Objavi materijal'} prikaziDialog={prikaziDialogDodavanja} podesiPrikaziDialog={podesiPrikazDialogaDodavanja} sadrzaj={<ObjavaMaterijala podesiPrikazDialoga={podesiPrikazDialogaDodavanja}/>}/>
             <Dialog naslov={'Verifikacija'} prikaziDialog={prikazDialogaVerifikacije} podesiPrikaziDialog={podesiPrikazDialogaVerifikacije} sadrzaj={<VerifikacijaDialog podesiPrikazDialoga={podesiPrikazDialogaVerifikacije}/>}/>
             <Dialog naslov={'Podrška'} prikaziDialog={prikazDialogaPodrske} podesiPrikaziDialog={podesiPrikazDialogaPodrske} sadrzaj={<PrijaviProblem podesiPrikazDialoga={podesiPrikazDialogaPodrske}/>}/>
             <Dialog
@@ -189,6 +182,6 @@ export default function Navbar()
                 }
             />
             <Dialog naslov="Registracija" prikaziDialog={prikazDialogaRegistracije} podesiPrikaziDialog={podesiPrikazDialogaRegistracije} sadrzaj={<Registracija podesiPrikaziDialog={podesiPrikazDialogaRegistracije}/>}/>
-        </div>
+        </header>
     )
 }

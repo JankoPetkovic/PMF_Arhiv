@@ -4,6 +4,7 @@ import { FaCheckCircle } from "react-icons/fa";
 import ServisAnkete from "../../PomocniAlati/Servisi/ServisAnkete";
 import { prikaziToastNotifikaciju } from "../../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../../PomocniAlati/TipToastNotifikacije";
+import { KLASE_POLJA, GLAVNO_DUGME } from "../../PomocniAlati/klaseFormi";
 
 export default function AnketaForma({ anketa }) {
     const { ulogovanKorisnik } = usePage().props;
@@ -78,93 +79,101 @@ export default function AnketaForma({ anketa }) {
 
     if (poslato) {
         return (
-            <div className="mt-4 p-4 bg-green-50 border border-green-200 rounded-lg text-green-700 text-sm flex items-center gap-2">
-                <FaCheckCircle size={16} /> Popunili ste ovu anketu. Hvala!
-            </div>
+            <p role="status" className="flex items-center gap-2 rounded-pregrada border-2 border-uspeh p-4 font-bold text-uspeh">
+                <FaCheckCircle size={18} aria-hidden="true" className="shrink-0" /> Popunili ste ovu anketu. Hvala!
+            </p>
         );
     }
 
     if (anketa.istekla) {
         return (
-            <div className="mt-4 p-4 bg-gray-50 border border-gray-200 rounded-lg text-gray-500 text-sm">
+            <p className="rounded-pregrada border border-linija p-4 text-tekst-2">
                 Rok za popunjavanje ankete je istekao.
-            </div>
+            </p>
         );
     }
 
     return (
-        <div className="mt-4 p-4 bg-blue-50/40 border border-blue-100 rounded-lg">
-            <p className="font-semibold text-gray-800 mb-3">
-                {anketa.naslov || "Anketa"}
+        <div className="flex flex-col gap-4 rounded-pregrada border-2 border-parlament p-4">
+            <div>
+                <h3 className="text-h3">{anketa.naslov || "Anketa"}</h3>
                 {anketa.rok_trajanja && (
-                    <span className="ml-2 text-xs font-normal text-gray-400">
-                        (rok: {new Date(anketa.rok_trajanja).toLocaleString("sr-RS")})
-                    </span>
+                    <p className="text-sitno text-tekst-2">
+                        Rok: {new Date(anketa.rok_trajanja).toLocaleString("sr-RS")}
+                    </p>
                 )}
-            </p>
+            </div>
 
             {/* Pitanja */}
-            <div className="flex flex-col gap-4">
-                {(anketa.pitanja ?? []).map((p) => (
-                    <div key={p.pitanje_id}>
-                        <p className="text-sm font-medium text-gray-700 mb-1.5">
-                            {p.tekst} {p.obavezno && <span className="text-red-500">*</span>}
-                        </p>
+            {(anketa.pitanja ?? []).map((p) => (
+                <fieldset key={p.pitanje_id} className="min-w-0">
+                    <legend className="mb-1.5 font-bold">
+                        {p.tekst} {p.obavezno && <span className="text-greska">*</span>}
+                    </legend>
 
-                        {p.tip === "slobodan" ? (
-                            <textarea
-                                rows={2}
-                                value={odgovori[p.pitanje_id].slobodan_tekst}
-                                onChange={(e) => azurirajOdgovor(p.pitanje_id, { slobodan_tekst: e.target.value })}
-                                className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-blue-400 resize-y"
-                                placeholder="Vaš odgovor"
-                            />
-                        ) : (
-                            <div className="flex flex-col gap-1.5">
-                                {p.opcije.map((o) => (
-                                    <label key={o.opcija_id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                                        <input
-                                            type={p.tip === "visestruki" ? "checkbox" : "radio"}
-                                            name={`pitanje_${p.pitanje_id}`}
-                                            checked={odgovori[p.pitanje_id].opcija_ids.includes(o.opcija_id)}
-                                            onChange={() =>
-                                                p.tip === "visestruki"
-                                                    ? prebaciVise(p.pitanje_id, o.opcija_id)
-                                                    : izaberiJedan(p.pitanje_id, o.opcija_id)
-                                            }
-                                            className="cursor-pointer"
-                                        />
-                                        {o.tekst}
-                                    </label>
-                                ))}
-                                {p.dozvoli_drugo && (
+                    {p.tip === "slobodan" ? (
+                        <textarea
+                            rows={2}
+                            aria-label={p.tekst}
+                            value={odgovori[p.pitanje_id].slobodan_tekst}
+                            onChange={(e) => azurirajOdgovor(p.pitanje_id, { slobodan_tekst: e.target.value })}
+                            className="w-full resize-y rounded-polje border border-linija-polja bg-list px-3 py-2"
+                            placeholder="Vaš odgovor"
+                        />
+                    ) : (
+                        <div className="flex flex-col">
+                            {p.opcije.map((o) => (
+                                <label key={o.opcija_id} className="flex min-h-11 cursor-pointer items-center gap-2.5">
                                     <input
-                                        type="text"
-                                        value={odgovori[p.pitanje_id].drugo}
-                                        onChange={(e) => azurirajOdgovor(p.pitanje_id, { drugo: e.target.value })}
-                                        placeholder="Drugo..."
-                                        className="mt-1 border border-gray-200 rounded px-2 py-1 text-sm focus:outline-none focus:border-blue-400"
+                                        type={p.tip === "visestruki" ? "checkbox" : "radio"}
+                                        name={`pitanje_${p.pitanje_id}`}
+                                        checked={odgovori[p.pitanje_id].opcija_ids.includes(o.opcija_id)}
+                                        onChange={() =>
+                                            p.tip === "visestruki"
+                                                ? prebaciVise(p.pitanje_id, o.opcija_id)
+                                                : izaberiJedan(p.pitanje_id, o.opcija_id)
+                                        }
+                                        className="h-5 w-5 shrink-0 cursor-pointer accent-parlament"
                                     />
-                                )}
-                            </div>
-                        )}
-                    </div>
+                                    {o.tekst}
+                                </label>
+                            ))}
+                            {p.dozvoli_drugo && (
+                                <input
+                                    type="text"
+                                    aria-label="Drugi odgovor"
+                                    value={odgovori[p.pitanje_id].drugo}
+                                    onChange={(e) => azurirajOdgovor(p.pitanje_id, { drugo: e.target.value })}
+                                    placeholder="Drugo..."
+                                    className={KLASE_POLJA}
+                                />
+                            )}
+                        </div>
+                    )}
+                </fieldset>
+            ))}
+
+            {/* Identitet */}
+            <div className="grid grid-cols-1 gap-2.5 border-t border-linija pt-4 sm:grid-cols-2">
+                {[
+                    ["ime", "Ime", "text"],
+                    ["prezime", "Prezime", "text"],
+                    ["email", "Email", "email"],
+                    ["broj_indeksa", "Broj indeksa", "text"],
+                ].map(([kljuc, natpis, tip]) => (
+                    <label key={kljuc} className="flex min-w-0 flex-col gap-1.5 text-sitno font-bold">
+                        {natpis} *
+                        <input
+                            type={tip}
+                            value={identitet[kljuc]}
+                            onChange={(e) => podesiIdentitet({ ...identitet, [kljuc]: e.target.value })}
+                            className={`${KLASE_POLJA} text-telo font-normal`}
+                        />
+                    </label>
                 ))}
             </div>
 
-            {/* Identitet */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-4 pt-3 border-t border-blue-100">
-                <input type="text" value={identitet.ime} onChange={(e) => podesiIdentitet({ ...identitet, ime: e.target.value })} placeholder="Ime *" className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400" />
-                <input type="text" value={identitet.prezime} onChange={(e) => podesiIdentitet({ ...identitet, prezime: e.target.value })} placeholder="Prezime *" className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400" />
-                <input type="email" value={identitet.email} onChange={(e) => podesiIdentitet({ ...identitet, email: e.target.value })} placeholder="Email *" className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400" />
-                <input type="text" value={identitet.broj_indeksa} onChange={(e) => podesiIdentitet({ ...identitet, broj_indeksa: e.target.value })} placeholder="Broj indeksa *" className="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-blue-400" />
-            </div>
-
-            <button
-                onClick={posalji}
-                disabled={salje}
-                className={`mt-3 px-5 py-2 rounded-lg text-sm font-medium transition-colors ${salje ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'}`}
-            >
+            <button type="button" onClick={posalji} disabled={salje} className={`${GLAVNO_DUGME} sm:self-start`}>
                 {salje ? "Slanje..." : "Pošalji odgovor"}
             </button>
         </div>

@@ -1,50 +1,40 @@
 import { useState } from 'react';
 import { RxHamburgerMenu } from "react-icons/rx";
-import { IoMdClose } from "react-icons/io";
-import { FaUpload, FaInfoCircle  } from "react-icons/fa";
-import { BiSupport } from "react-icons/bi";
-import Dialog from '../Dialog';
-import ObjavaMaterijala from '../../Stranice/ObjavaMaterijala';
-export default function BurgerMenu() {
+
+// Meni na telefonu za radnje koje ne staju u zaglavlje.
+export default function BurgerMenu({ stavke }) {
   const [meniOtvoren, podesiMeni] = useState(false);
-  const [prikaziDialog, podesiPrikazDialoga] = useState(false);
 
   return (
-    <>
+    <div className="md:hidden">
       <button
-        onClick={() => podesiMeni(true)}
-        className="text-3xl p-2 focus:outline-none"
+        type="button"
+        aria-label="Meni"
+        aria-expanded={meniOtvoren}
+        onClick={() => podesiMeni(!meniOtvoren)}
+        className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-t-polje bg-[#14161a] text-white"
       >
-        <RxHamburgerMenu size={30}  className="cursor-pointer"/>
+        <RxHamburgerMenu size={20} aria-hidden="true"/>
       </button>
 
       {meniOtvoren && (
-        <div
-          className="fixed inset-0 bg-opacity-40 z-40"
-          onClick={() => podesiMeni(false)}
-        />
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => podesiMeni(false)}/>
+          <nav aria-label="Meni" className="absolute inset-x-0 top-full z-50 flex flex-col bg-list px-4 pt-1 pb-3 shadow-padajuci">
+            {stavke.map(({ natpis, Ikonica, klik }) => (
+              <button
+                key={natpis}
+                type="button"
+                onClick={() => { podesiMeni(false); klik(); }}
+                className="flex min-h-12 cursor-pointer items-center gap-3 border-t border-linija text-left font-bold text-tekst first:border-t-0"
+              >
+                <Ikonica size={20} aria-hidden="true"/>
+                {natpis}
+              </button>
+            ))}
+          </nav>
+        </>
       )}
-
-      <div
-        className={`fixed top-0 right-0 h-full w-72 bg-white shadow-lg p-6 transform transition-transform duration-300 z-50 ${
-          meniOtvoren ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
-        <button
-          onClick={() => podesiMeni(false)}
-          className="text-2xl mb-6 focus:outline-none"
-        >
-          <IoMdClose size={30}  className="cursor-pointer"/>
-        </button>
-        <div className='flex flex-col gap-2'>
-          <div className='flex gap-2 items-center text-lg hover:text-gray-600 cursor-pointer' onClick={()=>{podesiPrikazDialoga(true)}}>
-            <FaUpload size={25}/> Objavi Materijal
-          </div>
-          <div className='flex gap-2 items-center text-lg hover:text-gray-600 cursor-pointer'><FaInfoCircle size={25}/> Informacije</div>
-          <div className='flex gap-2 items-center text-lg hover:text-gray-600 cursor-pointer'><BiSupport size={25}/>Prijavi problem</div>
-        </div>
-      </div>
-      <Dialog naslov={'Objavi Materijal'} prikaziDialog={prikaziDialog} podesiPrikaziDialog={podesiPrikazDialoga} sadrzaj={<ObjavaMaterijala podesiPrikazDialoga={podesiPrikazDialoga}/>}/>
-    </>
+    </div>
   );
 }

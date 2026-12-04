@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\Departman;
 use App\Models\Korisnik;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Auth;
@@ -46,6 +47,8 @@ class AppServiceProvider extends ServiceProvider
                     return null;
             },
             'prikaziParlament' => fn() => config('parlament.prikazi'),
+            // Početna iste podatke već dobija kao prop `smerovi`.
+            'departmaniZaglavlja' => fn() => request()->routeIs('home') ? null : Departman::zaZaglavlje(),
         ]);
     }
 }

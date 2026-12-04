@@ -8,9 +8,10 @@ import { koristiGlobalniKontekst } from "../Konteksti";
 import { useMetapodaciMaterijala } from "../PomocniAlati/Hooks/useMetapodaciMaterijala";
 import { objaviPromenuMaterijala } from "../PomocniAlati/dogadjajiMaterijala";
 import { useState, useEffect } from "react";
-import { Tooltip } from "@mui/material";
-import { FaArrowLeft, FaFileAlt, FaTimes, FaEdit } from "react-icons/fa";
+import { FaTimes, FaEdit } from "react-icons/fa";
 import { IoCloudUpload } from "react-icons/io5";
+import { izgledDepartmana } from "../PomocniAlati/izgledDepartmana";
+import { GLAVNO_DUGME, SPOREDNO_DUGME } from "../PomocniAlati/klaseFormi";
 import { router, usePage } from "@inertiajs/react";
 
 const ZABRANJENI_ZNAKOVI = /[\\\/:*?"<>|]/;
@@ -34,6 +35,18 @@ function imaNedozvoljeneKaraktere(naziv) {
 function formatirajVelicinu(bytes) {
     if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function IkonicaFajla({ naziv }) {
+    const delovi = naziv.split('.');
+    const vrsta = delovi.length > 1 ? delovi.pop().slice(0, 4).toUpperCase() : '?';
+    return (
+        <svg width="36" height="46" viewBox="0 0 56 72" aria-hidden="true" className="shrink-0">
+            <path d="M2 2h36l16 16v52H2z" fill="#fff" stroke="#c9ccd2" strokeWidth="2" />
+            <path d="M38 2v16h16" fill="#eceef2" stroke="#c9ccd2" strokeWidth="2" />
+            <text x="28" y="54" textAnchor="middle" fontWeight="700" fontSize="15" fill="#c40f0f">{vrsta}</text>
+        </svg>
+    );
 }
 
 export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
@@ -207,100 +220,95 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
         podesiPrikazDialoga(false);
     };
 
-    // ── Korak 1: Izbor fajlova ───────────────────────────────────
-    if (korak === 1) {
-        return (
-            <div className="w-full sm:w-[520px]">
-                <FajlUploader onFajloviDodati={dodajFajlove} />
+    // ── Prikaz ───────────────────────────────────────────────────
+    const bojaDepartmana = izgledDepartmana(aktivniSmer?.departman).pozadina;
+    const putanja = [
+        aktivniSmer?.departman,
+        aktivniSmer?.naziv_smera,
+        izabraniPredmet?.naziv,
+        izabraniPredmet && izabranaSkolskaGodina?.naziv,
+    ].filter(Boolean).join(' / ') || 'Predmet još nije izabran';
 
-                {stavkeFajlova.length > 0 && (
-                    <div className="mt-4 max-h-[280px] overflow-y-auto space-y-2 m-4">
-                        {stavkeFajlova.map(stavka => {
-                            const nevalidan = imaNedozvoljeneKaraktere(stavka.naziv);
-                            return (
-                                <div
-                                    key={stavka.id}
-                                    className="flex items-center gap-2 p-2 border border-gray-200 rounded-lg bg-gray-50"
-                                >
-                                    <FaFileAlt className="text-blue-400 shrink-0" size={16} />
-                                    <Tooltip
-                                        title={nevalidan ? 'Naziv sadrži nedozvoljene karaktere' : ''}
-                                        arrow
-                                    >
-                                        <input
-                                            type="text"
-                                            value={stavka.naziv}
-                                            onChange={e => azurirajNaziv(stavka.id, e.target.value)}
-                                            className={`flex-1 min-w-0 text-sm border rounded px-2 py-1 focus:outline-none ${
-                                                nevalidan
-                                                    ? 'border-red-400 bg-red-50'
-                                                    : 'border-gray-300 focus:border-blue-400'
-                                            }`}
-                                        />
-                                    </Tooltip>
-                                    <span className="text-xs text-gray-400 shrink-0 w-14 text-right">
+    const koraci = [
+        { broj: 1, naziv: 'Fajlovi', zakljucan: uploading },
+        { broj: 2, naziv: 'Predmet', zakljucan: !sviFajloviValidni() },
+    ];
+
+    // Korak 1: izbor fajlova
+    const sadrzajFajlova = (
+        <>
+            <FajlUploader onFajloviDodati={dodajFajlove} />
+
+            {stavkeFajlova.length > 0 && (
+                <ul className="space-y-2">
+                    {stavkeFajlova.map(stavka => {
+                        const nevalidan = imaNedozvoljeneKaraktere(stavka.naziv);
+                        return (
+                            <li
+                                key={stavka.id}
+                                className="flex items-center gap-3 rounded-pregrada border border-linija bg-list p-2.5"
+                            >
+                                <IkonicaFajla naziv={stavka.naziv} />
+                                <div className="min-w-0 flex-1">
+                                    <input
+                                        type="text"
+                                        aria-label="Naziv materijala"
+                                        aria-invalid={nevalidan}
+                                        value={stavka.naziv}
+                                        onChange={e => azurirajNaziv(stavka.id, e.target.value)}
+                                        className={`h-11 w-full rounded-polje bg-list px-3 font-bold ${
+                                            nevalidan ? 'border-2 border-greska' : 'border border-linija-polja'
+                                        }`}
+                                    />
+                                    <p className="mt-1 text-sitno text-tekst-2">
                                         {formatirajVelicinu(stavka.fajl.size)}
-                                    </span>
-                                    <button
-                                        onClick={() => ukloniFajl(stavka.id)}
-                                        className="text-gray-400 hover:text-red-500 transition-colors shrink-0 cursor-pointer"
-                                    >
-                                        <FaTimes size={14} />
-                                    </button>
+                                        {nevalidan && (
+                                            <span className="font-bold text-greska"> · Naziv sadrži nedozvoljene karaktere</span>
+                                        )}
+                                    </p>
                                 </div>
-                            );
-                        })}
-                    </div>
-                )}
+                                <button
+                                    type="button"
+                                    aria-label={`Ukloni fajl ${stavka.naziv}`}
+                                    title="Ukloni fajl"
+                                    onClick={() => ukloniFajl(stavka.id)}
+                                    className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center text-greska"
+                                >
+                                    <FaTimes size={18} aria-hidden="true" />
+                                </button>
+                            </li>
+                        );
+                    })}
+                </ul>
+            )}
 
-                <div className="flex justify-end mt-4 mr-4 pb-4">
-                    <button
-                        onClick={() => podesiKorak(2)}
-                        disabled={!sviFajloviValidni()}
-                        className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                            sviFajloviValidni()
-                                ? 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                                : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                        }`}
-                    >
-                        {`Nastavi${stavkeFajlova.length > 0 ? ` (${stavkeFajlova.length})` : ''} →`}
-                    </button>
-                </div>
-            </div>
-        );
-    }
-
-    // ── Korak 2: Metapodaci ──────────────────────────────────────
-    return (
-        <div className="w-full sm:w-[520px] space-y-4">
-            {/* Zaglavlje */}
-            <div className="flex items-center gap-3">
+            <div className="flex flex-col sm:flex-row sm:justify-end">
                 <button
-                    onClick={() => podesiKorak(1)}
-                    disabled={uploading}
-                    className="text-gray-400 hover:text-gray-600 cursor-pointer disabled:cursor-not-allowed"
+                    type="button"
+                    onClick={() => podesiKorak(2)}
+                    disabled={!sviFajloviValidni()}
+                    className={GLAVNO_DUGME}
                 >
-                    <FaArrowLeft size={16} />
+                    {`Nastavi${stavkeFajlova.length > 0 ? ` (${stavkeFajlova.length})` : ''} →`}
                 </button>
-                <span className="text-sm text-gray-500">
-                    {stavkeFajlova.length === 1
-                        ? '1 fajl odabran'
-                        : `${stavkeFajlova.length} fajla/ova odabrano`}
-                </span>
             </div>
+        </>
+    );
 
+    // Korak 2: podaci o materijalu
+    const sadrzajPodataka = (
+        <>
             {/* Smer kartica */}
-            <div className="border border-gray-200 rounded-lg p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
-                        Smer
-                    </span>
+            <div className="space-y-3 rounded-pregrada border border-linija bg-list p-4">
+                <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold">Smer</span>
                     {!urediSmer && (
                         <button
+                            type="button"
                             onClick={() => podesiUrediSmer(true)}
-                            className="text-xs text-blue-500 hover:underline flex items-center gap-1 cursor-pointer"
+                            className="flex min-h-11 cursor-pointer items-center gap-1.5 text-sitno font-bold text-veza hover:underline"
                         >
-                            <FaEdit size={11} /> Promeni
+                            <FaEdit size={13} aria-hidden="true" /> Promeni
                         </button>
                     )}
                 </div>
@@ -317,8 +325,8 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                         />
                     ) : (
                         <div>
-                            <p className="font-medium text-gray-800">{aktivniSmer.naziv_smera}</p>
-                            <p className="text-sm text-gray-500 mt-0.5">
+                            <p className="font-bold">{aktivniSmer.naziv_smera}</p>
+                            <p className="mt-0.5 text-sitno text-tekst-2">
                                 {aktivniSmer.departman} · {aktivniSmer.nivo_studija}
                             </p>
                         </div>
@@ -354,23 +362,17 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                             tooltipTekst="Izaberi departman i nivo studija!"
                             obaveznoPolje
                         />
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
                             <button
+                                type="button"
                                 onClick={primenIzaborSmera}
                                 disabled={!editSmer}
-                                className={`text-sm px-3 py-1.5 rounded-lg transition-colors ${
-                                    editSmer
-                                        ? 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                                        : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                                }`}
+                                className={GLAVNO_DUGME}
                             >
                                 Primeni
                             </button>
                             {aktivniSmer && (
-                                <button
-                                    onClick={otkaziIzmenuSmera}
-                                    className="text-sm px-3 py-1.5 text-gray-500 hover:text-gray-700 cursor-pointer"
-                                >
+                                <button type="button" onClick={otkaziIzmenuSmera} className={SPOREDNO_DUGME}>
                                     Otkaži
                                 </button>
                             )}
@@ -379,87 +381,125 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                 )}
             </div>
 
-            {/* Godina + Predmet */}
-            <div className="flex flex-col sm:flex-row gap-3">
-                <div className="w-full sm:w-44 sm:shrink-0">
-                    <CustomSelect
-                        klase="w-full"
-                        opcije={dostupneGodine}
-                        vrednost={izabranaGodina}
-                        podesiSelektovaneOpcije={podesiIzabranugodinu}
-                        labela="Godina studija"
-                        zakljucana={!aktivniSmer || urediSmer}
-                        tooltipTekst="Izaberi smer!"
-                        obaveznoPolje
-                    />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <CustomSelect
-                        klase="w-full"
-                        opcije={dostupniPredmeti}
-                        vrednost={izabraniPredmet}
-                        podesiSelektovaneOpcije={podesiIzabraniPredmet}
-                        labela="Predmet"
-                        zakljucana={!aktivniSmer || !izabranaGodina || ucitavaPredmete || urediSmer}
-                        tooltipTekst="Izaberi godinu studija!"
-                        obaveznoPolje
-                    />
-                </div>
+            {/* Godina + Predmet + Akademska godina */}
+            <div className="grid gap-3 sm:grid-cols-2">
+                <CustomSelect
+                    klase="w-full min-w-0"
+                    opcije={dostupneGodine}
+                    vrednost={izabranaGodina}
+                    podesiSelektovaneOpcije={podesiIzabranugodinu}
+                    labela="Godina studija"
+                    zakljucana={!aktivniSmer || urediSmer}
+                    tooltipTekst="Izaberi smer!"
+                    obaveznoPolje
+                />
+                <CustomSelect
+                    klase="w-full min-w-0"
+                    opcije={dostupneSkolskeGodine}
+                    vrednost={izabranaSkolskaGodina}
+                    podesiSelektovaneOpcije={podesiIzabranaSkolskaGodinu}
+                    labela="Akademska godina"
+                    obaveznoPolje
+                />
+                <CustomSelect
+                    klase="w-full min-w-0 sm:col-span-2"
+                    opcije={dostupniPredmeti}
+                    vrednost={izabraniPredmet}
+                    podesiSelektovaneOpcije={podesiIzabraniPredmet}
+                    labela="Predmet"
+                    zakljucana={!aktivniSmer || !izabranaGodina || ucitavaPredmete || urediSmer}
+                    tooltipTekst="Izaberi godinu studija!"
+                    obaveznoPolje
+                />
             </div>
 
             {/* Tip + Podtip materijala */}
-            <div className="flex flex-col sm:flex-row gap-3">
-                <div className="flex-1 min-w-0">
-                    <CustomSelect
-                        klase="w-full"
-                        opcije={podaci.dostupniTipoviMaterijala || []}
-                        vrednost={izabraniTipMaterijala}
-                        podesiSelektovaneOpcije={podesiIzabraniTipMaterijala}
-                        labela="Tip materijala"
-                        obaveznoPolje
-                    />
-                </div>
-                <div className="flex-1 min-w-0">
-                    <CustomSelect
-                        klase="w-full"
-                        opcije={dostupniPodtipovi}
-                        vrednost={izabraniPodTipMaterijala}
-                        podesiSelektovaneOpcije={podesiIzabraniPodTipMaterijala}
-                        labela="Podtip materijala"
-                        zakljucana={!izabraniTipMaterijala || ucitavaPodtipove}
-                        tooltipTekst="Izaberi tip materijala!"
-                        obaveznoPolje
-                    />
+            <div role="group" aria-label="Tip materijala" className="space-y-2">
+                <p className="text-sitno font-bold">Tip materijala *</p>
+                <div className="flex flex-wrap gap-2">
+                    {(podaci.dostupniTipoviMaterijala || []).map(tip => {
+                        const izabran = izabraniTipMaterijala?.tip_materijala_id === tip.tip_materijala_id;
+                        return (
+                            <button
+                                key={tip.tip_materijala_id}
+                                type="button"
+                                aria-pressed={izabran}
+                                onClick={() => { if (!izabran) podesiIzabraniTipMaterijala(tip); }}
+                                className={`h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold ${
+                                    izabran ? 'bg-tekst text-list' : 'hover:bg-list'
+                                }`}
+                            >
+                                {tip.naziv}
+                            </button>
+                        );
+                    })}
                 </div>
             </div>
 
-            {/* Akademska godina */}
             <CustomSelect
                 klase="w-full"
-                opcije={dostupneSkolskeGodine}
-                vrednost={izabranaSkolskaGodina}
-                podesiSelektovaneOpcije={podesiIzabranaSkolskaGodinu}
-                labela="Akademska godina"
+                opcije={dostupniPodtipovi}
+                vrednost={izabraniPodTipMaterijala}
+                podesiSelektovaneOpcije={podesiIzabraniPodTipMaterijala}
+                labela="Podtip materijala"
+                zakljucana={!izabraniTipMaterijala || ucitavaPodtipove}
+                tooltipTekst="Izaberi tip materijala!"
                 obaveznoPolje
             />
 
-            {/* Dugme za objavu */}
-            <div className="flex justify-end pt-1">
+            <p className="text-sitno text-tekst-2">Izbor važi za sve fajlove u ovoj objavi.</p>
+
+            <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-between">
                 <button
+                    type="button"
+                    onClick={() => podesiKorak(1)}
+                    disabled={uploading}
+                    className={SPOREDNO_DUGME}
+                >
+                    Nazad
+                </button>
+                <button
+                    type="button"
                     onClick={obradiObjavu}
                     disabled={!mozePodaci() || uploading}
-                    className={`flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-                        mozePodaci() && !uploading
-                            ? 'bg-blue-500 text-white hover:bg-blue-600 cursor-pointer'
-                            : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                    }`}
+                    aria-busy={uploading}
+                    className={GLAVNO_DUGME}
                 >
-                    <IoCloudUpload size={18} />
+                    <IoCloudUpload size={18} aria-hidden="true" />
                     {uploading
                         ? `Učitavanje ${uploadBrojac}/${stavkeFajlova.length}...`
                         : `Objavi ${stavkeFajlova.length} ${stavkeFajlova.length === 1 ? 'materijal' : 'materijala'}`
                     }
                 </button>
+            </div>
+        </>
+    );
+
+    return (
+        <div className="w-full space-y-3 sm:w-[35rem] sm:max-w-[calc(95vw-3.5rem)]">
+            <p className={`rounded-pregrada px-4 py-3 font-bold text-white ${bojaDepartmana}`}>{putanja}</p>
+
+            <div>
+                {/* Koraci su jezičci registratora. */}
+                <div className="flex items-end gap-1">
+                    {koraci.map(({ broj, naziv, zakljucan }) => (
+                        <button
+                            key={broj}
+                            type="button"
+                            onClick={() => podesiKorak(broj)}
+                            disabled={korak !== broj && zakljucan}
+                            aria-current={korak === broj ? 'step' : undefined}
+                            className={`h-13 min-w-0 max-w-55 flex-1 cursor-pointer rounded-t-pregrada px-2 font-naslov text-h3 font-extrabold disabled:cursor-not-allowed disabled:opacity-60 ${
+                                korak === broj ? 'bg-glava text-tekst' : `text-white ${bojaDepartmana}`
+                            }`}
+                        >
+                            {`${broj}. ${naziv}`}
+                        </button>
+                    ))}
+                </div>
+                <div className="space-y-4 rounded-b-ploca rounded-tr-ploca bg-glava p-3.5 sm:p-5">
+                    {korak === 1 ? sadrzajFajlova : sadrzajPodataka}
+                </div>
             </div>
         </div>
     );

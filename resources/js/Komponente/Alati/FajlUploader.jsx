@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { FaUpload } from "react-icons/fa";
+import { FiUpload } from "react-icons/fi";
 
 export default function FajlUploader({ onFajloviDodati }) {
   const inputRef = useRef();
@@ -19,33 +19,33 @@ export default function FajlUploader({ onFajloviDodati }) {
   };
 
   return (
-    <div
-      className={`border-2 border-dashed rounded-xl p-10 m-4 text-center cursor-pointer transition-colors duration-200 ${
-        prevuceno
-          ? 'border-blue-500 bg-blue-50'
-          : 'border-gray-300 hover:border-blue-400 hover:bg-gray-50'
-      }`}
-      onClick={() => inputRef.current.click()}
-      onDragOver={(e) => { e.preventDefault(); podesiPrevuceno(true); }}
-      onDragLeave={() => podesiPrevuceno(false)}
-      onDrop={obradiDrop}
-    >
+    <>
       <input
         type="file"
         multiple
         ref={inputRef}
         onChange={obradiPromenu}
         accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.odt,.png,.jpg,.jpeg"
-        style={{ display: 'none' }}
+        className="hidden"
       />
-      <FaUpload size={36} className="mx-auto mb-3 text-gray-400" />
-      <p className="text-gray-600 font-medium">Prevuci fajlove ovde</p>
-      <p className="text-gray-400 text-sm mt-1">
-        ili <span className="text-blue-500 underline">klikni da odabereš</span>
-      </p>
-      <p className="text-xs text-gray-400 mt-3">
-        PDF, DOC, PPT, XLS, ZIP, TXT, ODT, PNG, JPG · maks. 50MB po fajlu
-      </p>
-    </div>
+      <button
+        type="button"
+        className={`flex w-full cursor-pointer flex-col items-center gap-2.5 rounded-ploca border-3 border-dashed px-5 py-8 text-center transition-colors ${
+          prevuceno
+            ? 'border-uspeh bg-list'
+            : 'border-linija-polja hover:bg-list'
+        }`}
+        onClick={() => inputRef.current.click()}
+        onDragOver={(e) => { e.preventDefault(); podesiPrevuceno(true); }}
+        onDragLeave={() => podesiPrevuceno(false)}
+        onDrop={obradiDrop}
+      >
+        <FiUpload size={40} aria-hidden="true" className="shrink-0 text-uspeh" />
+        <span className="font-naslov text-h2 font-extrabold">Prevuci fajlove ovde ili klikni</span>
+        <span className="text-sitno text-tekst-2">
+          PDF, DOC, PPT, XLS, ZIP, TXT, ODT, PNG, JPG · maks. 50MB po fajlu
+        </span>
+      </button>
+    </>
   );
 }

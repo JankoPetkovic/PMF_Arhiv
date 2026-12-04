@@ -7,11 +7,10 @@ import StatusVerifikacije from "../PomocniAlati/StatusVerifikacije";
 import PrikazMaterijala from "../Komponente/PrikazMaterijala";
 import ServisMaterijala from "../PomocniAlati/Servisi/ServisMaterijala";
 import TablePagination from '@mui/material/TablePagination';
-import { CircularProgress, Tooltip  } from '@mui/material';
+import { CircularProgress } from '@mui/material';
+import { FiDownload } from "react-icons/fi";
 import InputPoljeSaGreskom from "../Komponente/Alati/InputPoljeSaGreskom";
 import { router } from "@inertiajs/react";
-import Tabs from '@mui/material/Tabs';
-import Tab from '@mui/material/Tab';
 import ServisDepartmana from "../PomocniAlati/Servisi/ServisDepartmana";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
@@ -19,7 +18,40 @@ import ServisPredmeta from "../PomocniAlati/Servisi/ServisPredmeta";
 import ServisNivoaStudija from "../PomocniAlati/Servisi/ServisNivoaStudija";
 import PromenaSifreKodom from "../Komponente/PromenaSifreKodom";
 import PotvrdaVerifikacijeKodom from "../Komponente/PotvrdaVerifikacijeKodom";
+import { GLAVNO_DUGME } from "../PomocniAlati/klaseFormi";
 
+
+const VRSTE_DODAVANJA = [
+    ['departman', 'Departman'],
+    ['smer', 'Smer'],
+    ['predmet', 'Predmet'],
+];
+
+const PREUZIMANJA_ADMINA = [
+    ['/export-problema', 'Lista problema'],
+    ['/export-korisnickih-akcija', 'Lista korisničkih akcija'],
+    ['/export-strukture-fakulteta', 'Strukture fakulteta'],
+];
+
+const PREUZIMANJA_MENADZERA = PREUZIMANJA_ADMINA.filter(([adresa]) => adresa !== '/export-korisnickih-akcija');
+
+function Preuzimanja({ stavke }) {
+    return (
+        <div>
+            <h3 className="pb-1.5 font-sans text-sitno font-bold">Preuzimanja</h3>
+            {stavke.map(([adresa, natpis]) => (
+                <a
+                    key={adresa}
+                    href={adresa}
+                    className="flex min-h-12 items-center justify-between gap-2.5 border-t border-linija px-1 font-bold"
+                >
+                    {natpis}
+                    <FiDownload size={22} aria-hidden="true" className="shrink-0 text-uspeh" />
+                </a>
+            ))}
+        </div>
+    );
+}
 
 export default function Korisnik(podaci){
     const korisnik = podaci.korisnik
@@ -64,6 +96,10 @@ export default function Korisnik(podaci){
     const [resetEmailPoslat, podesiResetEmailPoslat] = useState(false);
     const [ucitavanjeReseta, podesiUcitavanjeReseta] = useState(false);
     const [cekaKodVerifikacije, podesiCekaKodVerifikacije] = useState(false);
+    // Na telefonu su materijali jedna od pregrada; neverifikovanom se prvo prikaže nalog.
+    const [pregrada, podesiPregradu] = useState(
+        korisnik.status_verifikacije?.verifikovan ? 'materijali' : 'nalog'
+    );
 
     const azurirajPolje = (setter, nazivPolja, vrednost) => {
         setter((prosli) => ({
@@ -204,41 +240,80 @@ export default function Korisnik(podaci){
         preuzmiMaterijale();
     }, [izabraneInformacije.izabranaStranica, izabraneInformacije.izabranBrMaterijalaPoStranici]);
 
+    const jeAdmin = korisnik.uloga == "Admin";
+    const jeMenadzer = korisnik.uloga == "Menadzer";
+    const inicijali = `${korisnik.ime?.[0] ?? ''}${korisnik.prezime?.[0] ?? ''}`.toUpperCase();
+
+    const pregrade = [
+        { kljuc: 'materijali', natpis: 'Materijali', samoTelefon: true },
+        { kljuc: 'nalog', natpis: 'Student' },
+        { kljuc: 'lozinka', natpis: 'Lozinka' },
+        (jeAdmin || jeMenadzer) && { kljuc: 'admin', natpis: jeAdmin ? 'Admin' : 'Menadžer' },
+    ].filter(Boolean);
+
+    // Panel ostaje montiran i kad je sakriven, da se ne izgubi uneto.
+    // Na širokom ekranu, gde nema pregrade „Materijali“, tada se vidi nalog.
+    const vidljivost = (kljuc) => {
+        if (pregrada === kljuc) return 'flex';
+        return kljuc === 'nalog' && pregrada === 'materijali' ? 'hidden lg:flex' : 'hidden';
+    };
+
+    const klaseJezicka = (kljuc) => {
+        const izabran = 'bg-staklo text-tekst';
+        const neizabran = 'bg-akcija-profil text-white';
+        if (kljuc === 'nalog' && pregrada === 'materijali') {
+            return `${neizabran} lg:bg-staklo lg:text-tekst`;
+        }
+        return pregrada === kljuc ? izabran : neizabran;
+    };
+
     return(
        <div className="relative min-h-screen">
         <div className="absolute inset-0 bg-[url('/storage/images/pozadina.jpg')] bg-cover bg-center blur-sm opacity-60 z-0"></div>
-        
+
         <div className="relative z-10">
             <Navbar />
-            <div className="flex flex-col justify-center items-center mt-20 px-4">
-                <div className="flex flex-col lg:flex-row justify-center items-center lg:items-start gap-6 w-full max-w-6xl">
-                    <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-2xl z-20 max-w-3xl w-full p-5 sm:p-8">
-                        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">
-                            Podaci o studentu
-                        </h2>
-                        <div className="space-y-4">
-                            <div className="flex justify-between">
-                                <span className="font-medium text-gray-600">Ime:</span>
-                                <span className="text-gray-900">{korisnik.ime}</span>
+            <main className="mx-auto flex max-w-[1640px] flex-col px-3 pt-4 pb-16 sm:px-6 sm:pt-7 lg:flex-row lg:items-start lg:gap-6">
+                <aside aria-label="Nalog" className="w-full lg:order-2 lg:w-[26rem] lg:shrink-0">
+                    <div className="flex items-end gap-1">
+                        {pregrade.map(({ kljuc, natpis, samoTelefon }) => (
+                            <button
+                                key={kljuc}
+                                type="button"
+                                aria-pressed={pregrada === kljuc}
+                                onClick={() => podesiPregradu(kljuc)}
+                                className={`h-12.5 min-w-0 flex-1 cursor-pointer rounded-t-pregrada px-1 font-naslov text-lg font-extrabold sm:text-h3 ${samoTelefon ? 'lg:hidden' : ''} ${klaseJezicka(kljuc)}`}
+                            >
+                                {natpis}
+                            </button>
+                        ))}
+                    </div>
+
+                    <div className={`rounded-b-ploca bg-staklo p-4 sm:p-5 ${pregrada === 'materijali' ? 'hidden lg:block' : ''}`}>
+                        <div className={`flex-col gap-4 ${vidljivost('nalog')}`}>
+                            <div className="flex items-center gap-3.5">
+                                <span aria-hidden="true" className="flex h-16 w-16 shrink-0 items-center justify-center rounded-ploca bg-akcija-profil font-naslov text-h2 font-extrabold text-white">
+                                    {inicijali}
+                                </span>
+                                <div className="min-w-0">
+                                    <h2 className="text-h2 break-words">{korisnik.ime} {korisnik.prezime}</h2>
+                                    <p className="text-sitno break-all text-tekst-2">{korisnik.korisnicki_email}</p>
+                                </div>
                             </div>
-                            <div className="flex justify-between">
-                                <span className="font-medium text-gray-600">Prezime:</span>
-                                <span className="text-gray-900">{korisnik.prezime}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="font-medium text-gray-600">Broj indeksa:</span>
-                                <span className="text-gray-900">{korisnik.broj_indeksa}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="font-medium text-gray-600">Email:</span>
-                                <span className="text-gray-900">{korisnik.korisnicki_email}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="font-medium text-gray-600">Status verifikacije:</span>
-                                <StatusVerifikacije statusVerifikacije={korisnik.status_verifikacije} produziVerifikaciju={produziVerifikaciju}/>
-                            </div>
+
+                            <dl className="grid grid-cols-3 gap-2 border-y border-linija py-2.5">
+                                {[['Ime', korisnik.ime], ['Prezime', korisnik.prezime], ['Broj indeksa', korisnik.broj_indeksa]].map(([natpis, vrednost]) => (
+                                    <div key={natpis} className="min-w-0">
+                                        <dt className="text-sitno text-tekst-2">{natpis}</dt>
+                                        <dd className="font-bold break-words">{vrednost}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+
+                            <StatusVerifikacije statusVerifikacije={korisnik.status_verifikacije} produziVerifikaciju={produziVerifikaciju}/>
+
                             {cekaKodVerifikacije && (
-                                <div className="border-t border-gray-200 pt-4">
+                                <div className="border-t border-linija pt-4">
                                     <PotvrdaVerifikacijeKodom
                                         email={korisnik.korisnicki_email}
                                         naPonovnoSlanje={produziVerifikaciju}
@@ -249,6 +324,7 @@ export default function Korisnik(podaci){
                                     />
                                 </div>
                             )}
+
                             <CustomSelect
                                 klase="w-full"
                                 viseOpcija = {true}
@@ -267,18 +343,13 @@ export default function Korisnik(podaci){
                                 imeOpcije="naziv_smera"
                                 nazivPlus="nivo_studija"
                             />
-                            <button
-                                onClick={obradiCuvanjePromena}
-                                className="mt-6 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 shadow-md cursor-pointer"
-                            >
+                            <button type="button" onClick={obradiCuvanjePromena} className={GLAVNO_DUGME}>
                                 Sačuvaj
                             </button>
+                        </div>
 
-                            <hr className="my-6 border-gray-300" />
-                            <h3 className="text-xl font-bold text-gray-800 mb-4 text-center mt-6">
-                                Promena lozinke
-                            </h3>
-
+                        <div className={`flex-col gap-3.5 ${vidljivost('lozinka')}`}>
+                            <h2 className="text-h2">Promena lozinke</h2>
                             {resetEmailPoslat ? (
                                 <PromenaSifreKodom
                                     email={korisnik.korisnicki_email}
@@ -286,261 +357,158 @@ export default function Korisnik(podaci){
                                 />
                             ) : (
                                 <>
-                                    <p className="text-gray-500 text-sm mb-4">
-                                        Poslaćemo šestocifreni kod na adresu <strong>{korisnik.korisnicki_email}</strong>, pa ga unesite ovde.
+                                    <p>
+                                        Poslaćemo šestocifreni kod na adresu <strong className="break-all">{korisnik.korisnicki_email}</strong>, pa ga unesite ovde.
                                     </p>
                                     <button
+                                        type="button"
                                         onClick={obradiSlanjeKoda}
                                         disabled={ucitavanjeReseta}
-                                        className="w-full bg-blue-500 hover:bg-blue-600 disabled:bg-blue-300 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 shadow-md cursor-pointer disabled:cursor-not-allowed"
+                                        className={GLAVNO_DUGME}
                                     >
                                         {ucitavanjeReseta ? "Slanje..." : "Pošalji kod za promenu lozinke"}
                                     </button>
                                 </>
                             )}
                         </div>
-                    </div>
-                    {korisnik.uloga == "Admin" && 
-                    <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-2xl z-20 max-w-3xl w-full p-5 sm:p-8">
-                        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">
-                            Admin podešavanja
-                        </h2>
-                        <Tabs
-                            value = {izabraneInformacije.izabranaOpcija}
-                            onChange={(dogadjaj, opcija) => 
-                                azurirajPoljeIzabraneInformacije('izabranaOpcija', opcija)
+
+                        {jeAdmin &&
+                        <div className={`flex-col gap-3.5 ${vidljivost('admin')}`}>
+                            <h2 className="text-h2">Admin podešavanja</h2>
+                            <div role="group" aria-label="Šta se dodaje" className="flex flex-wrap gap-2">
+                                {VRSTE_DODAVANJA.map(([kljuc, natpis]) => {
+                                    const izabrana = izabraneInformacije.izabranaOpcija === kljuc;
+                                    return (
+                                        <button
+                                            key={kljuc}
+                                            type="button"
+                                            aria-pressed={izabrana}
+                                            onClick={() => azurirajPoljeIzabraneInformacije('izabranaOpcija', kljuc)}
+                                            className={`h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold ${izabrana ? 'bg-tekst text-list' : ''}`}
+                                        >
+                                            {natpis}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {izabraneInformacije.izabranaOpcija == "departman" &&
+                                <div className="flex w-full flex-col gap-3">
+                                    <InputPoljeSaGreskom
+                                        labela = {"Dodaj Departman"}
+                                        vrednost = {noveInformacije.noviDepartmanNaziv}
+                                        obradiPromenu={(e) => azurirajPoljeNoveInformacije('noviDepartmanNaziv', e.target.value)}
+                                        greska = {false}
+                                    />
+                                    <button type="button" onClick={()=>{obradiDodavanje('departman')}} className={GLAVNO_DUGME}>
+                                        Sačuvaj
+                                    </button>
+                                </div>
                             }
-                            textColor="secondary"
-                            indicatorColor="secondary"
-                            variant="scrollable"
-                            scrollButtons="off"
-                            allowScrollButtonsMobile
-                            sx={{
-                                minHeight: 5,
-                                '& .MuiTabs-scroller': {
-                                paddingLeft: '12px',
-                                },
-                                '& .MuiTabs-indicator': {
-                                backgroundColor: '#000000',
-                                height: '2px',
-                                },
-                            }}
-                        >
-                            <Tab
-                                label="Dodavanje departmana"
-                                value={"departman"}
-                                sx={{
-                                color: 'black',
-                                '&.Mui-selected': {
-                                    color: '#000000',
-                                },
-                                minHeight: 5,
-                                paddingTop: '4px',
-                                paddingBottom: '4px',
-                                fontSize: '0.7rem',
-                                whiteSpace: 'nowrap',
-                                transition: 'transform 0.3s ease-in-out',
-                                    '&:hover': {
-                                    transform: 'scale(1.1)',},
-                                }}
-                            />
-                            <Tab
-                                label="Dodavanje smera"
-                                value={"smer"}
-                                sx={{
-                                color: 'black',
-                                '&.Mui-selected': {
-                                    color: '#000000',
-                                },
-                                minHeight: 5,
-                                paddingTop: '4px',
-                                paddingBottom: '4px',
-                                fontSize: '0.7rem',
-                                whiteSpace: 'nowrap',
-                                transition: 'transform 0.3s ease-in-out',
-                                    '&:hover': {
-                                    transform: 'scale(1.1)',},
-                                }}
-                            />
-                            <Tab
-                                label="Dodavanje predmeta"
-                                value={"predmet"}
-                                sx={{
-                                color: 'black',
-                                '&.Mui-selected': {
-                                    color: '#000000',
-                                },
-                                minHeight: 5,
-                                paddingTop: '4px',
-                                paddingBottom: '4px',
-                                fontSize: '0.7rem',
-                                whiteSpace: 'nowrap',
-                                transition: 'transform 0.3s ease-in-out',
-                                    '&:hover': {
-                                    transform: 'scale(1.1)',},
-                                }}
-                            />
-                            
-                        </Tabs>
 
-                        {izabraneInformacije.izabranaOpcija == "departman" &&
-                            <div className="flex flex-col w-full mt-5">
-                                <InputPoljeSaGreskom 
-                                    labela = {"Dodaj Departman"}
-                                    vrednost = {noveInformacije.noviDepartmanNaziv}
-                                    obradiPromenu={(e) => azurirajPoljeNoveInformacije('noviDepartmanNaziv', e.target.value)} 
-                                    greska = {false}    
-                                />
-                                <button
-                                    onClick={()=>{obradiDodavanje('departman')}}
-                                    className="mt-6 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 shadow-md"
-                                >
-                                    Sačuvaj
-                                </button>
-                            </div>
-                        }
+                            {izabraneInformacije.izabranaOpcija == "smer" &&
+                                <div className="flex w-full flex-col gap-3">
+                                    <InputPoljeSaGreskom
+                                        labela = {"Dodaj Smer"}
+                                        vrednost = {noveInformacije.noviSmerNaziv}
+                                        obradiPromenu={(e) => azurirajPoljeNoveInformacije('noviSmerNaziv', e.target.value)}
+                                        greska = {false}
+                                    />
+                                    <CustomSelect
+                                        klase={'w-full'}
+                                        labela={'Izaberi departman novog smera'}
+                                        opcije={dostupneInformacije.dostupniDepartmani}
+                                        vrednost={noveInformacije.noviSmerDepartman}
+                                        podesiSelektovaneOpcije={(vrednost) => {
+                                            azurirajPoljeNoveInformacije('noviSmerDepartman',vrednost)}}
+                                    />
+                                    <CustomSelect
+                                        klase={'w-full'}
+                                        labela={'Izaberi nivo studija novog smera'}
+                                        opcije={dostupneInformacije.dostupniNivoiStudija}
+                                        vrednost={noveInformacije.noviSmerNivoStudija}
+                                        podesiSelektovaneOpcije={(vrednost) => {
+                                            azurirajPoljeNoveInformacije('noviSmerNivoStudija',vrednost)}}
+                                        imeOpcije="nivo_studija"
+                                    />
+                                    <button type="button" onClick={()=>{obradiDodavanje('smer')}} className={GLAVNO_DUGME}>
+                                        Sačuvaj
+                                    </button>
+                                </div>
+                            }
 
-                        {izabraneInformacije.izabranaOpcija == "smer" &&
-                            <div className="flex flex-col gap-2 w-full mt-5">
-                                <InputPoljeSaGreskom 
-                                    labela = {"Dodaj Smer"}
-                                    vrednost = {noveInformacije.noviSmer}
-                                    obradiPromenu={(e) => azurirajPoljeNoveInformacije('noviSmerNaziv', e.target.value)} 
-                                    greska = {false}    
-                                />
-                                <CustomSelect
-                                    klase={'w-full'}
-                                    labela={'Izaberi departman novog smera'}
-                                    opcije={dostupneInformacije.dostupniDepartmani}
-                                    vrednost={noveInformacije.noviSmerDepartman}
-                                    podesiSelektovaneOpcije={(vrednost) => {
-                                        azurirajPoljeNoveInformacije('noviSmerDepartman',vrednost)}}
-                                />
-                                <CustomSelect
-                                    klase={'w-full'}
-                                    labela={'Izaberi nivo studija novog smera'}
-                                    opcije={dostupneInformacije.dostupniNivoiStudija}
-                                    vrednost={noveInformacije.noviSmerNivoStudija}
-                                    podesiSelektovaneOpcije={(vrednost) => {
-                                        azurirajPoljeNoveInformacije('noviSmerNivoStudija',vrednost)}}
-                                    imeOpcije="nivo_studija"
-                                />
-                                <button
-                                    onClick={()=>{obradiDodavanje('smer')}}
-                                    className="mt-6 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 shadow-md"
-                                >
-                                    Sačuvaj
-                                </button>
-                            </div>
-                        }
+                            {izabraneInformacije.izabranaOpcija == "predmet" &&
+                                <div className="flex w-full flex-col gap-3">
+                                    <InputPoljeSaGreskom
+                                        labela = {"Dodaj Predmet"}
+                                        vrednost = {noveInformacije.noviPredmetNaziv}
+                                        obradiPromenu={(e) => azurirajPoljeNoveInformacije('noviPredmetNaziv', e.target.value)}
+                                        greska = {false}
+                                    />
+                                    <CustomSelect
+                                        klase={'w-full'}
+                                        labela={'Izaberi smer novog predmeta'}
+                                        opcije={dostupneInformacije.dostupniSmerovi}
+                                        vrednost={noveInformacije.noviPredmetSmer}
+                                        podesiSelektovaneOpcije={(vrednost) => {
+                                            azurirajPoljeNoveInformacije('noviPredmetSmer',vrednost)}}
+                                        imeOpcije="naziv_smera"
+                                        nazivPlus="nivo_studija"
+                                    />
+                                    <CustomSelect
+                                        klase={'w-full'}
+                                        labela={'Izaberi godinu novog predmet'}
+                                        opcije={dostupneInformacije.dostupneGodine}
+                                        vrednost={noveInformacije.noviPredmetGodina}
+                                        podesiSelektovaneOpcije={(vrednost) => {
+                                            azurirajPoljeNoveInformacije('noviPredmetGodina',vrednost)}}
+                                    />
+                                    <button type="button" onClick={()=>{obradiDodavanje('predmet')}} className={GLAVNO_DUGME}>
+                                        Sačuvaj
+                                    </button>
+                                </div>
+                            }
 
-                        {izabraneInformacije.izabranaOpcija == "predmet" &&
-                            <div className="flex flex-col gap-2 w-full mt-5">
-                                <InputPoljeSaGreskom 
-                                    labela = {"Dodaj Predmet"}
-                                    vrednost = {noveInformacije.noviSmer}
-                                    obradiPromenu={(e) => azurirajPoljeNoveInformacije('noviPredmetNaziv', e.target.value)} 
-                                    greska = {false}    
-                                />
-                                <CustomSelect
-                                    klase={'w-full'}
-                                    labela={'Izaberi smer novog predmeta'}
-                                    opcije={dostupneInformacije.dostupniSmerovi}
-                                    vrednost={noveInformacije.noviPredmetSmer}
-                                    podesiSelektovaneOpcije={(vrednost) => {
-                                        azurirajPoljeNoveInformacije('noviPredmetSmer',vrednost)}}
-                                    imeOpcije="naziv_smera"
-                                    nazivPlus="nivo_studija"
-                                />
-                                <CustomSelect
-                                    klase={'w-full'}
-                                    labela={'Izaberi godinu novog predmet'}
-                                    opcije={dostupneInformacije.dostupneGodine}
-                                    vrednost={noveInformacije.noviPredmetGodina}
-                                    podesiSelektovaneOpcije={(vrednost) => {
-                                        azurirajPoljeNoveInformacije('noviPredmetGodina',vrednost)}}
-                                />
-                                <button
-                                    onClick={()=>{obradiDodavanje('predmet')}}
-                                    className="mt-6 w-full bg-emerald-500 hover:bg-emerald-600 text-white font-semibold py-2 px-4 rounded-lg transition-colors duration-200 shadow-md"
-                                >
-                                    Sačuvaj
-                                </button>
-                            </div>
-                        }
-                        <div className="flex flex-wrap gap-4 mt-4">
-                            <a
-                                href="/export-problema"
-                                className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition"
-                            >
-                                Preuzmi listu problema 
-                            </a>
+                            <Preuzimanja stavke={PREUZIMANJA_ADMINA} />
+                        </div>}
 
-                            <a
-                                href="/export-korisnickih-akcija"
-                                className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition"
-                            >
-                                Preuzmi listu korisničkih akcija
-                            </a>
-
-                            <a
-                                href="/export-strukture-fakulteta"
-                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition"
-                            >
-                                Preuzmi strukture fakulteta
-                            </a>
-                        </div>
-                    </div>}
-                    {korisnik.uloga == "Menadzer" && 
-                    <div className="bg-white/80 backdrop-blur-md rounded-2xl shadow-2xl z-20 max-w-3xl w-full p-5 sm:p-8">
-                        <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">
-                            Mendžerska podešavanja
-                        </h2>
-                        <div className="flex flex-wrap gap-4 mt-4">
-                            <a
-                                href="/export-problema"
-                                className="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition"
-                            >
-                                Preuzmi listu problema 
-                            </a>
-                            <a
-                                href="/export-strukture-fakulteta"
-                                className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 transition"
-                            >
-                                Preuzmi strukture fakulteta
-                            </a> 
-                        </div>
-                    </div>}
-
-                </div>
-            </div>
-
-            <div className="mt-6 max-w-[90vw] mx-auto">
-                {ucitavanje ? (
-                    <div className="flex justify-center items-center w-full mt-30">
-                        <CircularProgress color="error" size={80}/>
+                        {jeMenadzer &&
+                        <div className={`flex-col gap-3.5 ${vidljivost('admin')}`}>
+                            <h2 className="text-h2">Menadžerska podešavanja</h2>
+                            <Preuzimanja stavke={PREUZIMANJA_MENADZERA} />
+                        </div>}
                     </div>
-                ) : (
-                    <>
-                        <PrikazMaterijala
-                            materijali={dostupneInformacije.dostupniMaterijali}
-                            tekst={"Materijali korisnika " + korisnik.ime +" "+ korisnik.prezime + ": "}
-                        />
-                        <TablePagination
-                            component="div"
-                            count={dostupneInformacije.brDostupnihMaterijala}
-                            page={izabraneInformacije.izabranaStranica}
-                            onPageChange={(dogadjaj, novaStranica) => {
-                                azurirajPoljeIzabraneInformacije('izabranaStranica', novaStranica);
-                            }}
-                            rowsPerPage={izabraneInformacije.izabranBrMaterijalaPoStranici}
-                            onRowsPerPageChange={obradiPromenuBrMaterijalaPoStranici}
-                            labelRowsPerPage="Materijala po stranici:"
-                            rowsPerPageOptions={[5, 10, 20, 50]}
-                        />
-                    </>
-                )}
-            </div>
+                </aside>
+
+                <section aria-label="Materijali korisnika" className={`min-w-0 flex-1 flex-col lg:order-1 lg:flex ${pregrada === 'materijali' ? 'mt-3 flex lg:mt-0' : 'hidden'}`}>
+                    {ucitavanje ? (
+                        <div className="flex justify-center items-center w-full py-20">
+                            <CircularProgress color="error" size={80}/>
+                        </div>
+                    ) : (
+                        <>
+                            <PrikazMaterijala
+                                materijali={dostupneInformacije.dostupniMaterijali}
+                                tekst={"Materijali korisnika " + korisnik.ime +" "+ korisnik.prezime}
+                            />
+                            <div className="rounded-ploca bg-staklo">
+                                <TablePagination
+                                    component="div"
+                                    count={dostupneInformacije.brDostupnihMaterijala}
+                                    page={izabraneInformacije.izabranaStranica}
+                                    onPageChange={(dogadjaj, novaStranica) => {
+                                        azurirajPoljeIzabraneInformacije('izabranaStranica', novaStranica);
+                                    }}
+                                    rowsPerPage={izabraneInformacije.izabranBrMaterijalaPoStranici}
+                                    onRowsPerPageChange={obradiPromenuBrMaterijalaPoStranici}
+                                    labelRowsPerPage="Materijala po stranici:"
+                                    rowsPerPageOptions={[5, 10, 20, 50]}
+                                />
+                            </div>
+                        </>
+                    )}
+                </section>
+            </main>
         </div>
     </div>
     )

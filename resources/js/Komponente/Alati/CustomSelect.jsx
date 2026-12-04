@@ -53,7 +53,7 @@ export default function CustomSelect({
                 },
             }}
         >
-        <span className={klase}>
+        <span className={`block ${klase}`}>
             <Autocomplete
                 options={opcije}
                 limitTags={brojIzabranihOpcija}

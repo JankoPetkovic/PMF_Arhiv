@@ -4,6 +4,7 @@ import InputPoljeSaGreskom from "../Komponente/Alati/InputPoljeSaGreskom";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { router } from "@inertiajs/react";
+import { GLAVNO_DUGME } from "../PomocniAlati/klaseFormi";
 
 export default function Registracija({podesiPrikaziDialog}) {
   const [podaci, podesiPodatke] = useState({
@@ -33,6 +34,7 @@ export default function Registracija({podesiPrikaziDialog}) {
 
     if(!podaci.email.endsWith("@" + import.meta.env.VITE_STUDENTSKI_EMAIL)){
       alert("Email mora biti studentski (" + import.meta.env.VITE_STUDENTSKI_EMAIL + ")");
+      podesiProcesuiranje(false);
       return;
     }
 
@@ -76,22 +78,24 @@ export default function Registracija({podesiPrikaziDialog}) {
   };
 
   return (
-    <div className="bg-white p-6 rounded-xl shadow-md w-full sm:w-96">
-      <InputPoljeSaGreskom 
-        labela="Ime"
-        vrednost={podaci.ime}
-        obradiPromenu={(e) => podesiPodatke({ ...podaci, ime: e.target.value })}
-        greska={greske.ime}
-      />
+    <form noValidate onSubmit={obradiRegistraciju} className="flex w-full flex-col gap-3.5 sm:w-[30rem]">
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        <InputPoljeSaGreskom
+          labela="Ime"
+          vrednost={podaci.ime}
+          obradiPromenu={(e) => podesiPodatke({ ...podaci, ime: e.target.value })}
+          greska={greske.ime}
+        />
 
-      <InputPoljeSaGreskom 
-        labela="Prezime"
-        vrednost={podaci.prezime}
-        obradiPromenu={(e) => podesiPodatke({ ...podaci, prezime: e.target.value })}
-        greska={greske.prezime}
-      />
+        <InputPoljeSaGreskom
+          labela="Prezime"
+          vrednost={podaci.prezime}
+          obradiPromenu={(e) => podesiPodatke({ ...podaci, prezime: e.target.value })}
+          greska={greske.prezime}
+        />
+      </div>
 
-      <InputPoljeSaGreskom 
+      <InputPoljeSaGreskom
         labela="Broj indeksa"
         vrednost={podaci.broj_indeksa}
         obradiPromenu={(e) => podesiPodatke({ ...podaci, broj_indeksa: e.target.value })}
@@ -99,15 +103,20 @@ export default function Registracija({podesiPrikaziDialog}) {
         tipPolja="number"
       />
 
-      <InputPoljeSaGreskom 
-        labela="Email"
-        vrednost={podaci.email}
-        obradiPromenu={(e) => podesiPodatke({ ...podaci, email: e.target.value })}
-        greska={greske.email}
-        tipPolja="studentski_email"
-      />
+      <div className="flex flex-col gap-1.5">
+        <InputPoljeSaGreskom
+          labela="Email"
+          vrednost={podaci.email}
+          obradiPromenu={(e) => podesiPodatke({ ...podaci, email: e.target.value })}
+          greska={greske.email}
+          tipPolja="studentski_email"
+        />
+        <p className="text-sitno text-tekst-2">
+          Samo adrese koje se završavaju na @{import.meta.env.VITE_STUDENTSKI_EMAIL}.
+        </p>
+      </div>
 
-      <InputPoljeSaGreskom 
+      <InputPoljeSaGreskom
         labela="Šifra"
         vrednost={podaci.sifra}
         obradiPromenu={(e) => podesiPodatke({ ...podaci, sifra: e.target.value })}
@@ -115,7 +124,7 @@ export default function Registracija({podesiPrikaziDialog}) {
         tipPolja="sifra"
       />
 
-      <InputPoljeSaGreskom 
+      <InputPoljeSaGreskom
         labela="Potvrdi lozinku"
         vrednost={podaci.sifra_potvrda}
         obradiPromenu={(e) => podesiPodatke({ ...podaci, sifra_potvrda: e.target.value })}
@@ -123,14 +132,9 @@ export default function Registracija({podesiPrikaziDialog}) {
         tipPolja="potvrda_sifre"
       />
 
-      <button
-        type="submit"
-        disabled={procesuiranje}
-        className="w-full bg-blue-600 text-white py-2 rounded hover:bg-blue-700 disabled:opacity-50"
-        onClick={obradiRegistraciju}
-      >
+      <button type="submit" disabled={procesuiranje} aria-busy={procesuiranje} className={GLAVNO_DUGME}>
         {procesuiranje ? "Registrujem..." : "Registruj se"}
       </button>
-    </div>
+    </form>
   );
 }

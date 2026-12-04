@@ -11,19 +11,21 @@ export default function PrikazMaterijala({ materijali: inicijalniMaterijali, tek
         podesiMaterijale(inicijalniMaterijali);
     }, [inicijalniMaterijali]);
 
+    const imaMaterijala = Array.isArray(materijali) && materijali.length !== 0;
+
     return (
-        <div className="flex flex-col gap-4 w-full h-content-panel mb-10 rounded-xl shadow-card p-4">
-            
+        <section className="mb-4 flex w-full flex-col gap-4">
             {(tekst || prikaziInternuPretragu) && (
-                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                // Na telefonu je pretraga iznad naslova.
+                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
                     {tekst && (
-                        <div className="font-semibold p-2 rounded-lg bg-white/70 backdrop-blur-sm w-max">
+                        <h1 className="self-start rounded-lg bg-staklo px-3.5 py-2 text-2xl leading-tight text-tekst sm:self-auto sm:text-h2">
                             {tekst}
-                        </div>
+                        </h1>
                     )}
                     {prikaziInternuPretragu && (
                         <PretragaMaterijala
-                            klase="relative w-full sm:w-64 sm:ml-auto"
+                            klase="w-full sm:ml-auto sm:max-w-140 sm:flex-1 sm:basis-60"
                             podesiRezultate={podesiMaterijale}
                             inicijalniMaterijali={inicijalniMaterijali}
                         />
@@ -31,15 +33,15 @@ export default function PrikazMaterijala({ materijali: inicijalniMaterijali, tek
                 </div>
             )}
 
-            <div className="flex flex-wrap content-start items-start gap-4 p-4 h-[80vh] overflow-auto justify-center lg:justify-start">
-                {Array.isArray(materijali) && materijali.length !== 0 ? (
-                    materijali.map((m) => (
+            {imaMaterijala ? (
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-[repeat(auto-fill,minmax(206px,1fr))] sm:gap-4">
+                    {materijali.map((m) => (
                         <KarticaMaterijala materijal={m} key={m.materijal_id} />
-                    ))
-                ) : (
-                    <div className="text-gray-500 italic mt-10">Nema rezultata pretrage.</div>
-                )}
-            </div>
-        </div>
+                    ))}
+                </div>
+            ) : (
+                <p className="rounded-pregrada bg-staklo p-5 text-tekst">Nema rezultata pretrage.</p>
+            )}
+        </section>
     );
 }

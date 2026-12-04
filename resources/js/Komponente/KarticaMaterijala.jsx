@@ -1,38 +1,28 @@
 import { FaDownload } from "react-icons/fa6";
-import { Tooltip, IconButton, Menu, MenuItem } from '@mui/material';
-import { BsThreeDotsVertical } from "react-icons/bs";
+import { Tooltip } from '@mui/material';
 import OcenaZvezdice from "./Alati/OcenaZvezdice";
-import { useEffect, useState } from "react";
-import PrijaviProblem from "./Alati/PrijaviProblem";
-import { FaRegUserCircle } from "react-icons/fa";
-import { FaShareAlt } from "react-icons/fa";
+import { useState } from "react";
+import { FaRegUserCircle, FaRegComment, FaShareAlt, FaFileAlt } from "react-icons/fa";
 import skracenicaNivoaStudija from '../PomocniAlati/skracenicaNivoaStudija';
 import {prikaziToastNotifikaciju} from'../PomocniAlati/ToastNotifikacijaServis';
 import TipToastNotifikacije from'../PomocniAlati/TipToastNotifikacije';
-import Dialog from "../Komponente/Dialog";
-import { FaFileAlt } from "react-icons/fa";
-import { router, usePage } from "@inertiajs/react";
+import { Link, usePage } from "@inertiajs/react";
 import ServisMaterijala from "../PomocniAlati/Servisi/ServisMaterijala";
-import DialogIzmenaMaterijala from "./DialogIzmenaMaterijala";
-import { objaviPromenuMaterijala } from "../PomocniAlati/dogadjajiMaterijala";
+import { izgledDepartmana } from "../PomocniAlati/izgledDepartmana";
+import { adresaStranice, ikonicaFajla, mozeUpravljatiMaterijalom, podeliMaterijal, preuzmiMaterijal } from "../PomocniAlati/akcijeMaterijala";
 
+// Cela kartica vodi na stranicu materijala: link naslova se rasteže preko nje,
+// a dugmad i zvezdice stoje iznad (relative z-10).
 export default function KarticaMaterijala({materijal}){
 
     const { ulogovanKorisnik } = usePage().props;
-    const [dialogPrijave, podesDialogPrijave] = useState(false)
-    const [izabraniMaterijal, podesiIzabraniMaterijal] = useState(false);
-    const [visiPristup, podesiVisiPristup] = useState(false)
-    const [dialogBrisanja, podesiDialogBrisanja] = useState(false);
-    const [dialogIzmene, podesiDialogIzmene] = useState(false);
-    const [ucitavaBrisanje, podesiUcitavaBrisanje] = useState(false);
-    const [meniAnchor, podesiMeniAnchor] = useState(null);
 
     // Ocene
     const [prosecnaOcena, podesiProsecnuOcenu] = useState(materijal.prosecna_ocena ?? 0);
     const [brojOcena, podesiBrojOcena] = useState(materijal.broj_ocena ?? 0);
     const [mojaOcena, podesiMojuOcenu] = useState(materijal.moja_ocena ?? null);
 
-    const klaseIkonica = "cursor-pointer hover:scale-110 transition-transform duration-200";
+    const klaseDugmeta = "flex h-11 w-11 cursor-pointer items-center justify-center rounded-polje hover:bg-linija";
 
     const oceniMaterijal = async (vrednost) => {
         if (!ulogovanKorisnik) {
@@ -48,223 +38,76 @@ export default function KarticaMaterijala({materijal}){
         } catch (_) {}
     };
 
-    useEffect(()=>{
-        const dozvoljeno = !!ulogovanKorisnik &&
-            (ulogovanKorisnik?.uloga != "Gost" || ulogovanKorisnik?.korisnicki_email == materijal.korisnik);
-        podesiVisiPristup(dozvoljeno);
-    }, [ulogovanKorisnik])
+    const visiPristup = mozeUpravljatiMaterijalom(ulogovanKorisnik, materijal);
+    const ikonica = ikonicaFajla(materijal.naziv);
+    const brojKomentara = materijal.broj_komentara ?? 0;
+    const putanja = [skracenicaNivoaStudija(materijal.nivo_studija), materijal.smer.naziv_smera, materijal.predmet, materijal.skolska_godina].join(' / ');
 
-    const preuzmiMaterijal = (putanjaFajla, nazivFajla) => {
-        const link = document.createElement('a');
-        link.href = `/storage/${putanjaFajla}`;
-        link.download = nazivFajla;
-        link.click();
-    }
-
-    const vratiTipFajla = (nazivFajla) => {
-        if (!nazivFajla || typeof nazivFajla !== 'string') return null;
-
-        const delovi = nazivFajla.split('.');
-        if (delovi.length < 2) return null; 
-
-        return delovi.pop().toLowerCase();
-    }
-
-    const obradiBrisanje = async () => {
-        if (!ulogovanKorisnik || !visiPristup) {
-            prikaziToastNotifikaciju("Korisnik mora biti menadžer ili admin da bi izvršio ovu akciju", TipToastNotifikacije.Info);
-            return;
-        }
-        if (!ulogovanKorisnik.status_verifikacije.verifikovan) {
-            prikaziToastNotifikaciju("Korisnik mora biti verifikovan da bi izvršio ovu akciju", TipToastNotifikacije.Info);
-            return;
-        }
-        podesiUcitavaBrisanje(true);
-        try {
-            await ServisMaterijala.obrisiMaterijal(materijal.materijal_id);
-            podesiDialogBrisanja(false);
-            objaviPromenuMaterijala();
-            router.reload();
-        } finally {
-            podesiUcitavaBrisanje(false);
-        }
-    }
-
-
-    // Mapiranje ekstenzije -> naziv SVG ikonice u /public/file-icons.
-    const tipUIkonicu = {
-        pdf: 'pdf',
-        doc: 'doc', docx: 'docx',
-        ppt: 'ppt', pptx: 'pptx',
-        xls: 'xls', xlsx: 'xlsx',
-        txt: 'txt',
-        odt: 'odt',
-        zip: 'zip', rar: 'zip',
-        png: 'png',
-        jpg: 'jpg', jpeg: 'jpg',
-    };
-
-    const ikonicaFajla = tipUIkonicu[vratiTipFajla(materijal.naziv)] ?? null;
-
-    const napraviSlug = (tekst) =>
-        (tekst || 'materijal')
-            .toString()
-            .toLowerCase()
-            .replace(/č|ć/g, 'c').replace(/š/g, 's').replace(/ž/g, 'z').replace(/đ/g, 'dj')
-            .normalize('NFD').replace(/[̀-ͯ]/g, '')
-            .replace(/[^a-z0-9]+/g, '-')
-            .replace(/^-+|-+$/g, '');
-
-    const obradiDeljenje = () => {
-        const kratakLink =
-            `${window.location.origin}/m/${materijal.materijal_id}/${napraviSlug(materijal.predmet)}`;
-
-        if (navigator.share) {
-            navigator.share({
-            title: 'Materijal',
-            text: 'Pogledaj ovaj materijal:',
-            url: kratakLink,
-            })
-        } else {
-            navigator.clipboard.writeText(kratakLink);
-            prikaziToastNotifikaciju("Link do materijala je kopiran u privremenu memoriju", TipToastNotifikacije.Info)
-        }
-    }
-
+    // Na telefonu: ikonica levo, tekst desno. Od `sm` naviše: sve u koloni.
     return(
-        <div className="hover:scale-105 transition-transform duration-200 shadow-card rounded-xl p-4 w-[210px] min-h-[330px] flex flex-col gap-3 bg-white/70 backdrop-blur-sm">
-            <div className="text-xs font-semibold">
-                <p>{skracenicaNivoaStudija(materijal.nivo_studija)} / {materijal.smer.naziv_smera} / {materijal.predmet} / {materijal.skolska_godina}</p>
+        <article className={`${izgledDepartmana(materijal.departman).ivica} relative flex h-full min-w-0 flex-col gap-2 rounded-t-kartica rounded-b-pregrada border-t-8 bg-staklo px-3 pt-2.5 pb-1 text-tekst shadow-kartica transition-shadow hover:shadow-padajuci sm:border-t-[10px] sm:px-3.5 sm:pt-3.5 sm:text-center`}>
+            <div className="grid flex-1 grid-cols-[auto_minmax(0,1fr)] content-start gap-x-3 gap-y-1 sm:grid-cols-1 sm:grid-rows-[auto_auto_1fr_auto] sm:justify-items-center sm:gap-y-2.5">
+                <p className="col-start-2 row-start-2 text-[13px] leading-snug text-tekst-2 [overflow-wrap:anywhere] sm:col-start-1 sm:row-start-1 sm:font-bold sm:text-tekst">
+                    {putanja}
+                </p>
+
+                <div aria-hidden="true" className="col-start-1 row-span-3 row-start-1 sm:row-span-1 sm:row-start-2">
+                    {ikonica
+                        ? <img src={`/file-icons/${ikonica}.svg`} alt="" className="h-14 w-11 object-contain sm:h-18 sm:w-14" />
+                        : <FaFileAlt className="h-14 w-11 text-tekst-2 sm:h-18 sm:w-14" />}
+                </div>
+
+                <Link href={adresaStranice(materijal)} title={materijal.naziv}
+                    className="col-start-2 row-start-1 self-start font-bold leading-snug after:absolute after:inset-0 hover:underline sm:col-start-1 sm:row-start-3 sm:font-normal">
+                    <span className="line-clamp-2 [overflow-wrap:anywhere]">{materijal.naziv}</span>
+                </Link>
+
+                <div className="relative z-10 col-start-2 row-start-3 w-fit sm:col-start-1 sm:row-start-4">
+                    <OcenaZvezdice
+                        prosek={prosecnaOcena}
+                        broj={brojOcena}
+                        moja={mojaOcena}
+                        mozeOceniti={!!ulogovanKorisnik}
+                        naOceni={oceniMaterijal}
+                    />
+                </div>
             </div>
 
-            <div className="flex-1 flex items-center justify-center min-h-0">
-                <a
-                    href={`/storage/${materijal.putanja_fajla}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex flex-col items-center gap-2 w-full text-center"
-                >
-                    <Tooltip title="Otvori">
-                    {ikonicaFajla
-                        ? <img src={`/file-icons/${ikonicaFajla}.svg`} alt={`${ikonicaFajla} fajl`} className="cursor-pointer w-[74px] h-[74px] object-contain" />
-                        : <FaFileAlt size={60} className='cursor-pointer w-14 h-14 object-contain text-gray-500' />}
+            <div className="flex items-center gap-2 border-t border-linija sm:flex-col sm:gap-1 sm:border-t-0">
+                {/* Preuzmi, podeli, komentari */}
+                <div className="relative z-10 order-2 flex sm:order-1">
+                    <Tooltip title="Preuzmi">
+                        <button type="button" aria-label="Preuzmi" onClick={() => preuzmiMaterijal(materijal)} className={`${klaseDugmeta} text-uspeh`}>
+                            <FaDownload size={22} aria-hidden="true"/>
+                        </button>
                     </Tooltip>
 
-                    <p className="text-sm break-all whitespace-normal leading-tight line-clamp-2">
-                    {materijal.naziv}
-                    </p>
-                </a>
-            </div>
-
-            {/* Ocena materijala */}
-            <div className="flex justify-center">
-                <OcenaZvezdice
-                    prosek={prosecnaOcena}
-                    broj={brojOcena}
-                    moja={mojaOcena}
-                    mozeOceniti={!!ulogovanKorisnik}
-                    naOceni={oceniMaterijal}
-                />
-            </div>
-
-            {/* Akcije: preuzmi, podeli, ⋮ (ostalo) */}
-            <div className="flex justify-center items-center gap-5">
-                <Tooltip title="Preuzmi">
-                    <FaDownload
-                    size={24}
-                    onClick={() => preuzmiMaterijal(materijal.putanja_fajla, materijal.naziv)}
-                    className={`${klaseIkonica} text-emerald-500`}
-                    />
-                </Tooltip>
-
-                <Tooltip title="Podeli">
-                    <FaShareAlt
-                    size={24}
-                    onClick={obradiDeljenje}
-                    className={`${klaseIkonica} text-blue-500`}
-                    />
-                </Tooltip>
-
-                <Tooltip title="Više">
-                    <IconButton size="small" onClick={(e) => podesiMeniAnchor(e.currentTarget)} className="!p-1">
-                        <BsThreeDotsVertical size={18} className="text-gray-600" />
-                    </IconButton>
-                </Tooltip>
-
-                <Menu anchorEl={meniAnchor} open={!!meniAnchor} onClose={() => podesiMeniAnchor(null)}>
-                    <MenuItem
-                        onClick={() => {
-                            podesDialogPrijave(true);
-                            podesiIzabraniMaterijal(materijal.materijal_id);
-                            podesiMeniAnchor(null);
-                        }}
-                        sx={{ fontSize: 14 }}
-                    >
-                        Prijavi problem
-                    </MenuItem>
-                    {visiPristup && (
-                        <MenuItem
-                            onClick={() => { podesiDialogIzmene(true); podesiMeniAnchor(null); }}
-                            sx={{ fontSize: 14 }}
-                        >
-                            Izmeni
-                        </MenuItem>
-                    )}
-                    {visiPristup && (
-                        <MenuItem
-                            onClick={() => { podesiDialogBrisanja(true); podesiMeniAnchor(null); }}
-                            sx={{ fontSize: 14, color: '#dc2626' }}
-                        >
-                            Obriši
-                        </MenuItem>
-                    )}
-                </Menu>
-            </div>
-
-            {visiPristup ?
-            (
-                <div className="flex justify-between items-center text-xs font-semibold">
-                    <Tooltip title={materijal.korisnik}>
-                        <FaRegUserCircle size={18} className="hover:scale-110 transition-transform duration-200" />
+                    <Tooltip title="Podeli">
+                        <button type="button" aria-label="Podeli" onClick={() => podeliMaterijal(materijal)} className={`${klaseDugmeta} text-veza`}>
+                            <FaShareAlt size={22} aria-hidden="true"/>
+                        </button>
                     </Tooltip>
+
+                    <Tooltip title="Komentari">
+                        <Link href={`${adresaStranice(materijal)}#komentari`} aria-label={`Komentari (${brojKomentara})`}
+                            className="flex h-11 min-w-11 items-center justify-center gap-1 rounded-polje px-1.5 text-sitno font-bold text-tekst-2 hover:bg-linija">
+                            <FaRegComment size={20} aria-hidden="true"/>
+                            {brojKomentara}
+                        </Link>
+                    </Tooltip>
+                </div>
+
+                <div className={`order-1 flex min-w-0 flex-1 items-center gap-2 text-[13px] text-tekst-2 sm:order-2 sm:min-h-6 sm:w-full sm:font-bold sm:text-tekst ${visiPristup ? 'sm:justify-between' : 'sm:justify-center'}`}>
+                    {visiPristup && (
+                        <Tooltip title={materijal.korisnik}>
+                            <span tabIndex={0} aria-label={`Autor: ${materijal.korisnik}`} className="relative z-10">
+                                <FaRegUserCircle size={18} aria-hidden="true"/>
+                            </span>
+                        </Tooltip>
+                    )}
                     <span>{materijal.datum_dodavanja}</span>
                 </div>
-            ) : (
-                <div className="flex justify-center items-center text-xs font-semibold">
-                    <span>{materijal.datum_dodavanja}</span>
-                </div>
-            )}
-            <Dialog
-                naslov={"Prijava materijala"}
-                sadrzaj={<PrijaviProblem podesiPrijavu={podesDialogPrijave} materijalId={izabraniMaterijal}/>}
-                prikaziDialog={dialogPrijave}
-                podesiPrikaziDialog={podesDialogPrijave}
-            />
-            <Dialog 
-                naslov={"Brisanje materijala"}
-                sadrzaj={
-                        <div className="bg-white p-6 rounded-lg shadow-lg flex flex-col gap-2">
-                            <span>Da li ste sigurni da želite da obrišete materijal <span className="font-bold">{materijal.naziv}</span> ?</span>
-                            <div className="flex self-end">
-                                <button
-                                    onClick={obradiBrisanje}
-                                    disabled={ucitavaBrisanje}
-                                    className={`block mt-4 px-4 py-2 rounded-md text-white transition-colors ${ucitavaBrisanje ? 'bg-red-300 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600 cursor-pointer'}`}>
-                                    {ucitavaBrisanje ? 'Brisanje...' : 'Obriši materijal'}
-                                </button>
-                            </div>
-                        </div>
-                    }
-                prikaziDialog={dialogBrisanja}
-                podesiPrikaziDialog={podesiDialogBrisanja}
-            />
-            <Dialog
-                naslov={"Izmena materijala: " + materijal.naziv}
-                sirina="w-[95vw] sm:w-[512px]"
-                sadrzaj={<DialogIzmenaMaterijala materijal={materijal} podesiPrikazDialoga={podesiDialogIzmene}/>}
-                prikaziDialog={dialogIzmene}
-                podesiPrikaziDialog={podesiDialogIzmene}
-            />
-        </div>
+            </div>
+        </article>
     )
 }

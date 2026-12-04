@@ -24,41 +24,43 @@ export default function RezimeAnkete({ anketaId }) {
     };
 
     return (
-        <div className="mt-2">
+        <div>
             <button
+                type="button"
+                aria-expanded={otvoren}
                 onClick={prebaci}
-                className="text-xs font-medium text-blue-600 hover:text-blue-800 cursor-pointer"
+                className="min-h-11 cursor-pointer text-sitno font-bold underline"
             >
                 {otvoren ? "Sakrij rezultate" : "Prikaži rezultate"}
             </button>
 
             {otvoren && (
-                <div className="mt-2 p-3 bg-white border border-gray-200 rounded-lg">
+                <div className="mt-1 rounded-pregrada border border-linija p-3">
                     {ucitava ? (
-                        <p className="text-xs text-gray-400">Učitavanje...</p>
+                        <p className="text-sitno text-tekst-2">Učitavanje...</p>
                     ) : rezime ? (
                         <>
-                            <p className="text-xs text-gray-500 mb-3">Ukupno odgovora: <strong>{rezime.broj_odgovora}</strong></p>
+                            <p className="mb-3 text-sitno text-tekst-2">Ukupno odgovora: <strong>{rezime.broj_odgovora}</strong></p>
                             <div className="flex flex-col gap-3">
                                 {rezime.pitanja.map((p) => (
                                     <div key={p.pitanje_id}>
-                                        <p className="text-sm font-medium text-gray-700 mb-1">{p.tekst}</p>
+                                        <p className="mb-1 font-bold">{p.tekst}</p>
                                         {p.opcije.map((o) => {
                                             const pct = rezime.broj_odgovora ? Math.round((o.broj / rezime.broj_odgovora) * 100) : 0;
                                             return (
                                                 <div key={o.opcija_id} className="mb-1">
-                                                    <div className="flex justify-between text-xs text-gray-600">
+                                                    <div className="flex justify-between gap-3 text-sitno">
                                                         <span>{o.tekst}</span>
-                                                        <span>{o.broj} ({pct}%)</span>
+                                                        <b className="shrink-0 tabular-nums">{o.broj} ({pct}%)</b>
                                                     </div>
-                                                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                                                        <div className="h-full bg-blue-400" style={{ width: `${pct}%` }} />
+                                                    <div aria-hidden="true" className="h-3 overflow-hidden rounded-dugme bg-linija">
+                                                        <div className="h-full bg-parlament" style={{ width: `${pct}%` }} />
                                                     </div>
                                                 </div>
                                             );
                                         })}
                                         {p.slobodni && p.slobodni.length > 0 && (
-                                            <ul className="mt-1 list-disc list-inside text-xs text-gray-600 space-y-0.5">
+                                            <ul className="mt-1 list-inside list-disc space-y-0.5 text-sitno">
                                                 {p.slobodni.map((s, i) => <li key={i}>{s}</li>)}
                                             </ul>
                                         )}

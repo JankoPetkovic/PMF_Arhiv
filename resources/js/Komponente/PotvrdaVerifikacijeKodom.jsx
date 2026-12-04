@@ -3,6 +3,7 @@ import ServisKorisnika from "../PomocniAlati/Servisi/ServisKorisnika";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import UnosKoda from "./Alati/UnosKoda";
+import { GLAVNO_DUGME, TEKST_DUGME } from "../PomocniAlati/klaseFormi";
 
 /**
  * Unos sestocifrenog koda za verifikaciju mejl adrese.
@@ -41,9 +42,9 @@ export default function PotvrdaVerifikacijeKodom({ email, naPonovnoSlanje, naUsp
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <p className="text-sm text-gray-600">
-        Poslali smo šestocifreni kod na <strong>{email}</strong>. Kod važi 15 minuta.
+    <div className="flex flex-col gap-3">
+      <p className="text-sitno text-tekst-2">
+        Poslali smo šestocifreni kod na <strong className="break-words text-tekst">{email}</strong>. Kod važi 15 minuta.
         Ako ga nema u prijemnom sandučetu, proverite i Junk folder.
       </p>
 
@@ -57,24 +58,19 @@ export default function PotvrdaVerifikacijeKodom({ email, naPonovnoSlanje, naUsp
         naPotvrdu={potvrdi}
       />
 
-      {greska && <p className="text-red-600 text-sm">{greska}</p>}
+      {greska && <p role="alert" className="text-sitno font-bold text-greska">{greska}</p>}
 
-      <div className="flex gap-2 items-center">
-        <button
-          onClick={() => potvrdi()}
-          disabled={ucitava || kod.length !== 6}
-          className="flex-1 bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 transition-colors cursor-pointer disabled:opacity-60"
-        >
-          {ucitava ? "Provera..." : "Potvrdi kod"}
-        </button>
-        <button
-          onClick={ponoviSlanje}
-          disabled={ucitava}
-          className="text-blue-600 text-sm px-3 hover:underline cursor-pointer disabled:opacity-60"
-        >
-          Pošalji novi kod
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => potvrdi()}
+        disabled={ucitava || kod.length !== 6}
+        className={GLAVNO_DUGME}
+      >
+        {ucitava ? "Provera..." : "Potvrdi kod"}
+      </button>
+      <button type="button" onClick={ponoviSlanje} disabled={ucitava} className={`${TEKST_DUGME} self-start`}>
+        Pošalji novi kod
+      </button>
     </div>
   );
 }

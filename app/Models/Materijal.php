@@ -45,6 +45,10 @@ class Materijal extends Model
         return $this->hasMany(OcenaMaterijala::class, 'materijal_id', 'materijal_id');
     }
 
+    public function komentari(){
+        return $this->hasMany(Komentar::class, 'materijal_id', 'materijal_id');
+    }
+
     public function vratiPutanju(){
         $putanja = $this->predmet->smer->departman->naziv . '/'. 
                    $this->predmet->smer->nivoStudija->nivo_studija . '/'. 
@@ -160,19 +164,26 @@ class Materijal extends Model
         return $upit->orderByDesc('materijal_id')->get();
     }
 
-    public static function filtriraj(array $filteri){
+    // Upit sa svim relacijama i zbirovima koje traži zaPrikaz().
+    public static function zaPrikazUpit(){
         $upit = self::with([
             'predmet.smer.departman',
             'predmet.smer.nivoStudija',
             'podtipMaterijala.tip',
             'korisnik'
-        ])->withAvg('ocene', 'ocena')->withCount('ocene');
+        ])->withAvg('ocene', 'ocena')->withCount(['ocene', 'komentari']);
 
         // Učitaj samo ocenu trenutnog korisnika (za "moja_ocena"), bez N+1.
         if (Auth::check()) {
             $korisnikId = Auth::id();
             $upit->with(['ocene' => fn($q) => $q->where('korisnik_id', $korisnikId)]);
         }
+
+        return $upit;
+    }
+
+    public static function filtriraj(array $filteri){
+        $upit = self::zaPrikazUpit();
 
         self::primeniFiltere($upit, $filteri);
 
@@ -186,34 +197,41 @@ class Materijal extends Model
 
         $rezultat = $upit->orderBy($kolonaSortiranja, $pravacSortiranja)->paginate($poStranici);
 
-        $rezultat->getCollection()->transform(function ($materijal) {
-            return [
-                'materijal_id' => $materijal->materijal_id,
-                'naziv' => $materijal->naziv,
-                'putanja_fajla' => $materijal->vratiPutanju(),
-                'skolska_godina' => $materijal->skolska_godina,
-                'datum_dodavanja' => Carbon::parse($materijal->datum_dodavanja)->format('d.m.Y'),
-                'predmet_id' => $materijal->predmet_id ?? null,
-                'predmet' => $materijal->predmet->naziv ?? null,
-                'godina' => $materijal->predmet->godina ?? null,
-                'smer' => $materijal->predmet->smer ?? null,
-                'departman' => $materijal->predmet->smer->departman->naziv ?? null,
-                'nivo_studija' => $materijal->predmet->smer->nivoStudija->nivo_studija ?? null,
-                'tip' => $materijal->podtipMaterijala->tip->naziv ?? null,
-                'podtip' => $materijal->podtipMaterijala->naziv ?? null,
-                'korisnik' => $materijal->korisnik->email ?? null,
-                'prosecna_ocena' => $materijal->ocene_avg_ocena !== null ? round((float) $materijal->ocene_avg_ocena, 2) : 0,
-                'broj_ocena' => $materijal->ocene_count ?? 0,
-                'moja_ocena' => $materijal->relationLoaded('ocene')
-                    ? ($materijal->ocene->first()->ocena ?? null)
-                    : null,
-            ];
-        });
+        $rezultat->getCollection()->transform(fn ($materijal) => $materijal->zaPrikaz());
 
         return $rezultat;
     }
 
 
+
+    // Oblik materijala koji koriste kartica i stranica materijala.
+    public function zaPrikaz(): array {
+        $materijal = $this;
+
+        return [
+            'materijal_id' => $materijal->materijal_id,
+            'naziv' => $materijal->naziv,
+            'putanja_fajla' => $materijal->vratiPutanju(),
+            'skolska_godina' => $materijal->skolska_godina,
+            'datum_dodavanja' => Carbon::parse($materijal->datum_dodavanja)->format('d.m.Y'),
+            'predmet_id' => $materijal->predmet_id ?? null,
+            'predmet' => $materijal->predmet->naziv ?? null,
+            'godina' => $materijal->predmet->godina ?? null,
+            'smer' => $materijal->predmet->smer ?? null,
+            'departman' => $materijal->predmet->smer->departman->naziv ?? null,
+            'nivo_studija' => $materijal->predmet->smer->nivoStudija->nivo_studija ?? null,
+            'tip' => $materijal->podtipMaterijala->tip->naziv ?? null,
+            'podtip' => $materijal->podtipMaterijala->naziv ?? null,
+            // Mejl autora ne ide neprijavljenim posetiocima.
+            'korisnik' => Auth::check() ? ($materijal->korisnik->email ?? null) : null,
+            'prosecna_ocena' => $materijal->ocene_avg_ocena !== null ? round((float) $materijal->ocene_avg_ocena, 2) : 0,
+            'broj_ocena' => $materijal->ocene_count ?? 0,
+            'broj_komentara' => $materijal->komentari_count ?? 0,
+            'moja_ocena' => $materijal->relationLoaded('ocene')
+                ? ($materijal->ocene->first()->ocena ?? null)
+                : null,
+        ];
+    }
 
     public static function kreirajMaterijal($fajl, $departman, $nivoStudija, $smer, $godina, $predmet, $tipMaterijala, $podtipMaterijala, $akademskaGodina, $korisnikId){
         $nazivFajla = $fajl->getClientOriginalName();

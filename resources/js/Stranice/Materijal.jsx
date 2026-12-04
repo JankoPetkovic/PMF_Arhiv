@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
+import { Link, usePage } from '@inertiajs/react';
 import Navbar from "../Komponente/Alati/Navbar";
 import CustomSelect from '../Komponente/Alati/CustomSelect';
 import ServisMaterijala from '../PomocniAlati/Servisi/ServisMaterijala';
 import { generisiSkolskeGodine } from '../PomocniAlati/SkolskeGodine';
 import ServisPodtipovaMaterijala from '../PomocniAlati/Servisi/ServisPodtipovaMaterijala';
 import PrikazMaterijala from '../Komponente/PrikazMaterijala';
+import Komentari from '../Komponente/Komentari';
 import PretragaMaterijala from '../Komponente/Alati/PretragaMaterijala';
 import { koristiGlobalniKontekst } from '../Konteksti';
 import { pretplatiSeNaPromenuMaterijala } from '../PomocniAlati/dogadjajiMaterijala';
@@ -13,15 +15,31 @@ import TablePagination from '@mui/material/TablePagination';
 import { FaTimes, FaFileArchive } from "react-icons/fa";
 import { prikaziToastNotifikaciju } from '../PomocniAlati/ToastNotifikacijaServis';
 import TipToastNotifikacije from '../PomocniAlati/TipToastNotifikacije';
+import { izgledDepartmana } from '../PomocniAlati/izgledDepartmana';
 
 // Sentinel opcija za "Svi predmeti" – koristi se u pretraživom selectu predmeta.
 const SVI_PREDMETI = { predmet_id: 0, naziv: 'Svi predmeti' };
 
-export default function Materijal({predmeti, smer, tipoviMaterijala}) {
+// Prelaz sa smera na smer iz zaglavlja koristi istu stranicu, pa `key`
+// po adresi poništava filtere i materijale prethodnog smera.
+export default function Materijal(props) {
+    const { url } = usePage();
+
+    return <SadrzajSmera key={url} {...props}/>;
+}
+
+function SadrzajSmera({predmeti, smer, tipoviMaterijala}) {
 
     const { podesiPodatke } = koristiGlobalniKontekst();
 
     const dostupneSkolskeGodine = generisiSkolskeGodine();
+
+    // Predmet izabran u zaglavlju stiže kroz adresu (?predmet=ID).
+    const { url: adresa } = usePage();
+    const predmetIzAdrese = () => {
+        const id = Number(new URLSearchParams(adresa.split('?')[1]).get('predmet'));
+        return predmeti.some(p => p.predmet_id === id) ? id : 0;
+    };
 
     // Napuni globalni kontekst tipovima materijala da dijalog izmene
     // (DialogIzmenaMaterijala) ima opcije za tip/podtip i kad se uđe direktno
@@ -33,8 +51,8 @@ export default function Materijal({predmeti, smer, tipoviMaterijala}) {
         }));
     }, [tipoviMaterijala]);
 
-    const [izabraneInformacije, podesiIzabraneInformacije] = useState({
-        izabranPredmet: 0,
+    const [izabraneInformacije, podesiIzabraneInformacije] = useState(() => ({
+        izabranPredmet: predmetIzAdrese(),
         izabranaGodina: '',
         izabraniTipMaterijala: '',
         izabraniPodTipMaterijala: '',
@@ -42,7 +60,7 @@ export default function Materijal({predmeti, smer, tipoviMaterijala}) {
         izabranaOpcijaSortiranja: {naziv: 'Datum opadajuće', vrednost: 'Datum opadajuće', kolonaSortiranja:'datum_dodavanja', pravacSortiranja:'desc'},
         izabranaStranica: 0,
         izabranBrMaterijalaPoStranici: 10,
-    })
+    }))
 
     const [dostupneInformacije, podesiDostupneInformacije] = useState({
         dostupniPredmeti: predmeti,
@@ -62,6 +80,8 @@ export default function Materijal({predmeti, smer, tipoviMaterijala}) {
 
     const [zakljucajPodTipoveMaterijala, podesiZakljucavanjePodMaterijala] = useState(true)
     const [ucitavanje, podesiUcitavanje] = useState(false);
+    // Samo na telefonu: filteri su sklopljeni iza dugmeta „Filteri“.
+    const [filteriOtvoreni, podesiFiltereOtvorene] = useState(false);
 
     // Rezultati pretrage iz trake (null = nema aktivne pretrage, prikazuje se redovna lista).
     const [pretragaRezultati, podesiPretraguRezultati] = useState(null);
@@ -104,8 +124,10 @@ export default function Materijal({predmeti, smer, tipoviMaterijala}) {
     }, [])
 
     useEffect(()=>{
-        azurirajPoljeIzabraneInformacije('izabranPredmet', 0);
         const godina = izabraneInformacije.izabranaGodina?.vrednost;
+        // Promena godine poništava predmet. Pri prvom prikazu godine nema, pa ostaje onaj iz adrese,
+        // a novi objekat stanja pokreće prvo učitavanje materijala.
+        podesiIzabraneInformacije(prosli => ({ ...prosli, izabranPredmet: godina ? 0 : prosli.izabranPredmet }));
         azurirajPoljeDostupneInformacije(
             'dostupniPredmeti',
             godina ? predmeti.filter(objekat => objekat.godina === godina) : predmeti
@@ -164,8 +186,9 @@ export default function Materijal({predmeti, smer, tipoviMaterijala}) {
 
             const odgovor = await ServisMaterijala.vratiMaterijale(filteri);
 
-            azurirajPoljeDostupneInformacije('dostupniMaterijali', odgovor.data);
-            azurirajPoljeDostupneInformacije('brDostupnihMaterijala', odgovor.total);
+            // Servis vraća false kad nema materijala.
+            azurirajPoljeDostupneInformacije('dostupniMaterijali', odgovor ? odgovor.data : []);
+            azurirajPoljeDostupneInformacije('brDostupnihMaterijala', odgovor ? odgovor.total : 0);
             podesiPretraguRezultati(null); // promena filtera poništava aktivnu pretragu
         } catch (err) {
             return
@@ -272,157 +295,216 @@ export default function Materijal({predmeti, smer, tipoviMaterijala}) {
         Array.isArray(prikazaniMaterijali) &&
         prikazaniMaterijali.length === 0;
 
+    const izgled = izgledDepartmana(smer.departman);
+    const imaIzbora = brojAktivnihFiltera > 0 || izabraneInformacije.izabranPredmet !== 0;
+    const brojZaPrikaz = pretragaRezultati
+        ? pretragaRezultati.length
+        : dostupneInformacije.brDostupnihMaterijala;
+
+    const ponistiSve = () => {
+        resetujFiltere();
+        izaberiPredmet(SVI_PREDMETI);
+    };
+
     return(
-        <div>
+        <div className="relative min-h-screen">
             <div className="absolute inset-0 bg-cover bg-center blur-sm opacity-60 z-0" style={{
                     backgroundImage: `url('/storage/images/${smer.departman.toLowerCase().replace(/\s+/g, '_')}.jpg')`,
                 }}
                 ></div>
             <div  className="relative z-10">
                 <Navbar/>
-                <div className='flex-col flex px-4 sm:px-5 mt-10 gap-6'>
-                    <h1 className='font-bold text-lg sm:text-xl'>
-                        {smer.naziv_smera}
-                    </h1>
-
-                    {/* Traka: izbor predmeta, godina, sortiranje i filteri (sve inline) */}
-                    <div className="w-full max-w-[95vw] flex flex-wrap items-center gap-3 bg-white/70 backdrop-blur-sm rounded-xl shadow-card p-3">
-                        <CustomSelect
-                            klase={"w-full sm:w-72"}
-                            labela={"Pretraži / izaberi predmet"}
-                            opcije={opcijePredmeta}
-                            vrednost={izabranPredmetObjekat}
-                            podesiSelektovaneOpcije={izaberiPredmet}
-                        />
-                        <CustomSelect
-                            klase={"w-full sm:w-40"}
-                            labela={"Godina studija"}
-                            opcije={dostupneInformacije.dostupneGodine || []}
-                            vrednost={izabraneInformacije.izabranaGodina}
-                            podesiSelektovaneOpcije={(vrednost) => {
-                                if (!vrednost) return;
-                                azurirajPoljeIzabraneInformacije("izabranaGodina", vrednost);
-                            }}
-                        />
-                        <CustomSelect
-                            klase={"w-full sm:w-52"}
-                            labela={"Sortiranje"}
-                            opcije={dostupneInformacije.dostupneOpcijeSortiranja}
-                            vrednost={izabraneInformacije.izabranaOpcijaSortiranja}
-                            podesiSelektovaneOpcije={(vrednost) => {
-                                if (!vrednost) return;
-                                azurirajPoljeIzabraneInformacije("izabranaOpcijaSortiranja", vrednost);
-                            }}
-                        />
-                        <CustomSelect
-                            klase={"w-full sm:w-44"}
-                            labela={"Školska godina"}
-                            opcije={dostupneInformacije.dostupneSkolskeGodine}
-                            vrednost={izabraneInformacije.izabranaSkolskaGodina}
-                            podesiSelektovaneOpcije={(vrednost) => {
-                                azurirajPoljeIzabraneInformacije("izabranaSkolskaGodina", vrednost);
-                            }}
-                        />
-                        <CustomSelect
-                            klase={"w-full sm:w-44"}
-                            labela={"Tip materijala"}
-                            opcije={dostupneInformacije.dostupniTipoviMaterijala}
-                            vrednost={izabraneInformacije.izabraniTipMaterijala}
-                            podesiSelektovaneOpcije={(vrednost) => {
-                                azurirajPoljeIzabraneInformacije("izabraniTipMaterijala", vrednost);
-                            }}
-                            viseOpcija={false}
-                        />
-                        <CustomSelect
-                            klase={"w-full sm:w-44"}
-                            labela={"Podtip materijala"}
-                            opcije={dostupneInformacije.dostupniPodTipoviMaterijala}
-                            vrednost={izabraneInformacije.izabraniPodTipMaterijala}
-                            podesiSelektovaneOpcije={(vrednost) => {
-                                azurirajPoljeIzabraneInformacije("izabraniPodTipMaterijala", vrednost);
-                            }}
-                            zakljucana={zakljucajPodTipoveMaterijala}
-                            tooltipTekst='Izaberite tip materijala'
-                        />
-                        {(brojAktivnihFiltera > 0 || izabraneInformacije.izabranPredmet !== 0) && (
-                            <button
-                                type="button"
-                                onClick={() => { resetujFiltere(); izaberiPredmet(SVI_PREDMETI); }}
-                                className="flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-full bg-red-50 text-red-600 hover:bg-red-100 transition-colors cursor-pointer"
-                            >
-                                <FaTimes size={12} /> Poništi{brojAktivnihFiltera > 0 ? ` (${brojAktivnihFiltera})` : ''}
-                            </button>
-                        )}
-                        <button
-                            type="button"
-                            onClick={eksportujMaterijale}
-                            disabled={!dostupneInformacije.brDostupnihMaterijala}
-                            className={`flex items-center gap-2 text-xs font-semibold px-3 py-2 rounded-lg transition-colors ${
-                                dostupneInformacije.brDostupnihMaterijala
-                                    ? 'bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer'
-                                    : 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                            }`}
-                            title="Preuzmi sve materijale po filterima kao ZIP"
-                        >
-                            <FaFileArchive size={14} /> Eksport (ZIP)
-                        </button>
-                        <PretragaMaterijala
-                            klase="relative w-full sm:w-64 sm:ml-auto"
-                            podesiRezultate={podesiPretraguRezultati}
-                            inicijalniMaterijali={null}
-                        />
+                <main className="mx-auto flex max-w-[1440px] flex-col gap-3 px-3 pt-3 pb-10 text-tekst sm:gap-5 sm:px-6 sm:pt-6">
+                    <div className={`${izgled.pozadina} rounded-pregrada px-4 pt-1 pb-3.5 text-white sm:rounded-ploca sm:px-6 sm:pt-3 sm:pb-5`}>
+                        <nav aria-label="Putanja" className="flex flex-wrap items-center gap-x-1.5 text-sitno">
+                            <Link href="/" className="flex min-h-11 items-center font-bold underline">Početna</Link>
+                            <span>/ {smer.departman} / {smer.nivo_studija}</span>
+                            {izabranPredmetObjekat !== SVI_PREDMETI && <span>/ {smer.naziv_smera}</span>}
+                        </nav>
+                        <h1 className="text-h1 [overflow-wrap:anywhere]">
+                            {izabranPredmetObjekat !== SVI_PREDMETI ? izabranPredmetObjekat.naziv : smer.naziv_smera}
+                        </h1>
                     </div>
 
-                    {ucitavanje ? (
-                        <div className="flex flex-col justify-center items-center w-full mt-20 gap-4">
-                            <CircularProgress color="error" size={70}/>
-                            <span className="text-sm text-gray-600 font-medium bg-white/70 backdrop-blur-sm px-3 py-1 rounded-full">
-                                Učitavanje materijala...
-                            </span>
+                    <div className={`${izgled.ivica} flex flex-col gap-3 rounded-t-kartica rounded-b-ploca border-t-8 bg-staklo p-2.5 sm:px-4 sm:py-3.5`}>
+                        <div className="flex gap-2">
+                            <PretragaMaterijala
+                                klase="min-w-0 flex-1"
+                                podesiRezultate={podesiPretraguRezultati}
+                                inicijalniMaterijali={null}
+                            />
+                            <button
+                                type="button"
+                                aria-expanded={filteriOtvoreni}
+                                onClick={() => podesiFiltereOtvorene(!filteriOtvoreni)}
+                                className="h-12 shrink-0 cursor-pointer rounded-polje border border-linija-polja bg-list px-3 font-bold sm:hidden"
+                            >
+                                Filteri{brojAktivnihFiltera > 0 ? ` (${brojAktivnihFiltera})` : ''}
+                            </button>
                         </div>
-                        ) : (
-                        <div className="flex">
-                            <div className="p-2 sm:p-4 w-full">
-                            {nemaMaterijala ? (
-                                <div className="flex flex-col items-center justify-center gap-4 w-full mt-16 mb-16 text-center">
-                                    <span className="text-gray-600 italic bg-white/70 backdrop-blur-sm px-4 py-2 rounded-lg">
-                                        Nema materijala za izabrane filtere.
-                                    </span>
-                                    {(brojAktivnihFiltera > 0 || izabraneInformacije.izabranPredmet !== 0) && (
+
+                        <div className={`${filteriOtvoreni ? 'flex' : 'hidden'} flex-col gap-3 sm:flex`}>
+                            <div role="group" aria-label="Tip materijala" className="flex flex-wrap gap-2">
+                                {(dostupneInformacije.dostupniTipoviMaterijala || []).map((tip) => {
+                                    const izabran = izabraneInformacije.izabraniTipMaterijala?.tip_materijala_id === tip.tip_materijala_id;
+
+                                    return (
                                         <button
+                                            key={tip.tip_materijala_id}
                                             type="button"
-                                            onClick={() => { resetujFiltere(); izaberiPredmet(SVI_PREDMETI); }}
-                                            className="text-sm font-semibold px-4 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-white transition-colors cursor-pointer"
+                                            aria-pressed={izabran}
+                                            onClick={() => azurirajPoljeIzabraneInformacije("izabraniTipMaterijala", izabran ? '' : tip)}
+                                            className={`h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold ${izabran ? 'bg-tekst text-list' : ''}`}
                                         >
-                                            Poništi filtere
+                                            {tip.naziv}
                                         </button>
-                                    )}
-                                </div>
-                            ) : (
-                                <>
-                                    <PrikazMaterijala
-                                        key={izabraneInformacije.izabranPredmet}
-                                        materijali={prikazaniMaterijali}
-                                        prikaziInternuPretragu={false}
-                                    />
-                                    <TablePagination
-                                        component="div"
-                                        count={dostupneInformacije.brDostupnihMaterijala}
-                                        page={izabraneInformacije.izabranaStranica}
-                                        onPageChange={(dogadjaj, novaStranica) => {
-                                            azurirajPoljeIzabraneInformacije('izabranaStranica', novaStranica);
-                                        }}
-                                        rowsPerPage={izabraneInformacije.izabranBrMaterijalaPoStranici}
-                                        onRowsPerPageChange={obradiPromenuBrMaterijalaPoStranici}
-                                        labelRowsPerPage="Materijala po stranici:"
-                                        rowsPerPageOptions={[5, 10, 20, 50]}
-                                    />
-                                </>
-                            )}
+                                    );
+                                })}
+                            </div>
+
+                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                                <CustomSelect
+                                    klase={"w-full"}
+                                    labela={"Pretraži / izaberi predmet"}
+                                    opcije={opcijePredmeta}
+                                    vrednost={izabranPredmetObjekat}
+                                    podesiSelektovaneOpcije={izaberiPredmet}
+                                />
+                                <CustomSelect
+                                    klase={"w-full"}
+                                    labela={"Godina studija"}
+                                    opcije={dostupneInformacije.dostupneGodine || []}
+                                    vrednost={izabraneInformacije.izabranaGodina}
+                                    podesiSelektovaneOpcije={(vrednost) => {
+                                        if (!vrednost) return;
+                                        azurirajPoljeIzabraneInformacije("izabranaGodina", vrednost);
+                                    }}
+                                />
+                                <CustomSelect
+                                    klase={"w-full"}
+                                    labela={"Školska godina"}
+                                    opcije={dostupneInformacije.dostupneSkolskeGodine}
+                                    vrednost={izabraneInformacije.izabranaSkolskaGodina}
+                                    podesiSelektovaneOpcije={(vrednost) => {
+                                        azurirajPoljeIzabraneInformacije("izabranaSkolskaGodina", vrednost);
+                                    }}
+                                />
+                                <CustomSelect
+                                    klase={"w-full"}
+                                    labela={"Podtip materijala"}
+                                    opcije={dostupneInformacije.dostupniPodTipoviMaterijala}
+                                    vrednost={izabraneInformacije.izabraniPodTipMaterijala}
+                                    podesiSelektovaneOpcije={(vrednost) => {
+                                        azurirajPoljeIzabraneInformacije("izabraniPodTipMaterijala", vrednost);
+                                    }}
+                                    zakljucana={zakljucajPodTipoveMaterijala}
+                                    tooltipTekst='Izaberite tip materijala'
+                                />
+                                <CustomSelect
+                                    klase={"w-full"}
+                                    labela={"Sortiranje"}
+                                    opcije={dostupneInformacije.dostupneOpcijeSortiranja}
+                                    vrednost={izabraneInformacije.izabranaOpcijaSortiranja}
+                                    podesiSelektovaneOpcije={(vrednost) => {
+                                        if (!vrednost) return;
+                                        azurirajPoljeIzabraneInformacije("izabranaOpcijaSortiranja", vrednost);
+                                    }}
+                                />
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => podesiFiltereOtvorene(false)}
+                                className="min-h-12 cursor-pointer rounded-dugme bg-brend px-5 font-bold text-white sm:hidden"
+                            >
+                                Prikaži rezultate ({brojZaPrikaz})
+                            </button>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p role="status" className="text-sitno text-tekst-2">
+                                {ucitavanje ? 'Učitavanje materijala…' : `Ukupno materijala: ${brojZaPrikaz}`}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-3">
+                                {imaIzbora && (
+                                    <button
+                                        type="button"
+                                        onClick={ponistiSve}
+                                        className="flex min-h-11 cursor-pointer items-center gap-1 text-sitno font-bold underline"
+                                    >
+                                        <FaTimes size={12} aria-hidden="true"/> Poništi{brojAktivnihFiltera > 0 ? ` (${brojAktivnihFiltera})` : ''}
+                                    </button>
+                                )}
+                                <button
+                                    type="button"
+                                    onClick={eksportujMaterijale}
+                                    disabled={!dostupneInformacije.brDostupnihMaterijala}
+                                    className="flex min-h-11 cursor-pointer items-center gap-2 rounded-dugme bg-akcija-objavi px-4 text-sitno font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
+                                    title="Preuzmi sve materijale po filterima kao ZIP"
+                                >
+                                    <FaFileArchive size={14} aria-hidden="true"/> Eksport (ZIP)
+                                </button>
                             </div>
                         </div>
+                    </div>
+
+                    {/* Komentari o predmetu postoje samo kad je predmet izabran. */}
+                    <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-start">
+                    <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-5">
+                    {ucitavanje ? (
+                        <div className="flex flex-col items-center gap-4 rounded-ploca bg-staklo p-10">
+                            <CircularProgress color="error" size={56}/>
+                            <span className="font-medium text-tekst-2">Učitavanje materijala...</span>
+                        </div>
+                    ) : nemaMaterijala ? (
+                        <div className="flex flex-col items-start gap-3 rounded-pregrada bg-staklo p-5">
+                            <p className="font-bold">Nema materijala za izabrane filtere.</p>
+                            {imaIzbora && (
+                                <button
+                                    type="button"
+                                    onClick={ponistiSve}
+                                    className="h-11 cursor-pointer rounded-polje border border-linija-polja bg-list px-4 font-medium"
+                                >
+                                    Poništi filtere
+                                </button>
+                            )}
+                        </div>
+                    ) : (
+                        <>
+                            <PrikazMaterijala
+                                key={izabraneInformacije.izabranPredmet}
+                                materijali={prikazaniMaterijali}
+                                prikaziInternuPretragu={false}
+                            />
+                            <div className="rounded-ploca bg-staklo">
+                                <TablePagination
+                                    component="div"
+                                    count={dostupneInformacije.brDostupnihMaterijala}
+                                    page={izabraneInformacije.izabranaStranica}
+                                    onPageChange={(dogadjaj, novaStranica) => {
+                                        azurirajPoljeIzabraneInformacije('izabranaStranica', novaStranica);
+                                    }}
+                                    rowsPerPage={izabraneInformacije.izabranBrMaterijalaPoStranici}
+                                    onRowsPerPageChange={obradiPromenuBrMaterijalaPoStranici}
+                                    labelRowsPerPage="Materijala po stranici:"
+                                    rowsPerPageOptions={[5, 10, 20, 50]}
+                                />
+                            </div>
+                        </>
                     )}
-                </div>
+                    </div>
+                    {izabranPredmetObjekat !== SVI_PREDMETI && (
+                        <aside className="min-w-0 lg:w-85 lg:shrink-0">
+                            <Komentari
+                                key={izabraneInformacije.izabranPredmet}
+                                predmetId={izabraneInformacije.izabranPredmet}
+                                naslov="Komentari o predmetu"
+                                ivica={izgled.ivica}
+                            />
+                        </aside>
+                    )}
+                    </div>
+                </main>
             </div>
         </div>
     )

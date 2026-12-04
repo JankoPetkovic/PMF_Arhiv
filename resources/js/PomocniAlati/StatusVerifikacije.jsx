@@ -2,69 +2,32 @@ import React from "react";
 import { MdVerified } from "react-icons/md";
 
 export default function StatusVerifikacije({ statusVerifikacije, produziVerifikaciju }) {
-    if (!statusVerifikacije?.statusVerifikacije) {
-        return (
-            <div className="flex justify-between gap-2 items-center">
-                <div className="flex gap-2 items-center text-gray-600">
-                    <MdVerified className="text-gray-500" size={30} />
-                    Korisnik nije verifikovan
-                </div>
-                <button
-                    className="bg-green-500 rounded-lg p-1 text-white cursor-pointer hover:scale-110 transition-transform duration-200"
-                    onClick={produziVerifikaciju}
-                >
-                    Verifikuj se
-                </button>
-            </div>
-        );
-    }
+    const opis = statusVerifikacije?.statusVerifikacije;
 
-    if (statusVerifikacije.verifikovan) {
-        return (
-            <div className="flex justify-between gap-2 items-center">
-                <div className="flex gap-2 items-center text-green-600">
-                    <MdVerified className="text-green-500" size={30} />
-                    Verifikacija važi do: {statusVerifikacije.statusVerifikacije}
-                </div>
-                <button
-                    className="bg-green-500 rounded-lg p-1 text-white cursor-pointer hover:scale-110 transition-transform duration-200"
-                    onClick={produziVerifikaciju}
-                >
-                    Produži verifikaciju
-                </button>
-            </div>
-        );
-    }
-
-    if (statusVerifikacije.statusVerifikacije === "Korisnik se ne nalazi u bazi podataka") {
-        return (
-            <div className="flex justify-between gap-2 items-center">
-                <div className="flex gap-2 items-center text-gray-600">
-                    <MdVerified className="text-gray-500" size={30} />
-                    {statusVerifikacije.statusVerifikacije}
-                </div>
-                <button
-                    className="bg-green-500 rounded-lg p-1 text-white cursor-pointer hover:scale-110 transition-transform duration-200"
-                    onClick={produziVerifikaciju}
-                >
-                    Verifikuj se
-                </button>
-            </div>
-        );
-    }
-
-    return (
-        <div className="flex justify-between gap-2 items-center">
-            <div className="flex gap-2 items-center text-red-600">
-                <MdVerified className="text-red-500" size={30} />
-                Verifikacija je istekla: {statusVerifikacije.statusVerifikacije}
+    const prikaz = (bojaIvice, bojaTeksta, tekst, tekstDugmeta) => (
+        <div className={`flex flex-wrap items-center justify-between gap-2.5 rounded-pregrada border-2 px-3.5 py-3 ${bojaIvice}`}>
+            <div className={`flex min-w-0 items-center gap-2.5 font-bold ${bojaTeksta}`}>
+                <MdVerified size={28} aria-hidden="true" className="shrink-0" />
+                {tekst}
             </div>
             <button
-                className="bg-green-500 rounded-lg p-1 text-white cursor-pointer hover:scale-110 transition-transform duration-200"
+                type="button"
+                className="min-h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold"
                 onClick={produziVerifikaciju}
             >
-                Produži verifikaciju
+                {tekstDugmeta}
             </button>
         </div>
     );
+
+    if (!opis) {
+        return prikaz('border-greska', 'text-greska', 'Korisnik nije verifikovan', 'Verifikuj se');
+    }
+    if (statusVerifikacije.verifikovan) {
+        return prikaz('border-uspeh', 'text-uspeh', `Verifikacija važi do: ${opis}`, 'Produži verifikaciju');
+    }
+    if (opis === "Korisnik se ne nalazi u bazi podataka") {
+        return prikaz('border-linija-polja', 'text-tekst-2', opis, 'Verifikuj se');
+    }
+    return prikaz('border-greska', 'text-greska', `Verifikacija je istekla: ${opis}`, 'Produži verifikaciju');
 }

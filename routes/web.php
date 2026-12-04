@@ -20,6 +20,7 @@ use App\Http\Controllers\KontrolerAdminKorisnika;
 use App\Http\Controllers\KontrolerDriveImporta;
 use App\Http\Controllers\KontrolerParlamentObjava;
 use App\Http\Controllers\KontrolerAnkete;
+use App\Http\Controllers\KontrolerKomentara;
 
 //Kontroler pocetne stranice
 Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
@@ -28,6 +29,16 @@ Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
 Route::get('/m/{id}/{slug?}', [KontrolerMaterijala::class, 'deli'])
     ->where('id', '[0-9]+')
     ->name('materijali.deli');
+
+// Stranica materijala i komentari (čitanje je javno)
+Route::get('/materijal/{id}', [KontrolerMaterijala::class, 'stranica'])
+    ->where('id', '[0-9]+')
+    ->name('materijali.stranica');
+Route::get('/komentari', [KontrolerKomentara::class, 'index'])->name('komentari.index');
+Route::middleware('auth')->group(function () {
+    Route::post('/komentari', [KontrolerKomentara::class, 'store'])->middleware('throttle:20,1')->name('komentari.store');
+    Route::delete('/komentari/{id}', [KontrolerKomentara::class, 'destroy'])->name('komentari.destroy');
+});
 
 //Kontroler Korisnika
 Route::get('korisnik/registracija', [KontrolerKorisnika::class, 'create'])->name('korisnik.create');

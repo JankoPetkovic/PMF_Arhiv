@@ -1,11 +1,13 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import ServisKorisnika from "../PomocniAlati/Servisi/ServisKorisnika";
 import PromenaSifreKodom from "./PromenaSifreKodom";
+import { KLASE_POLJA, GLAVNO_DUGME, SPOREDNO_DUGME } from "../PomocniAlati/klaseFormi";
 
 export default function ZaboravljenaSifra({ nazad, podesiPrikaziDialog }) {
   const [email, podesiEmail] = useState("");
   const [kodPoslat, podesiKodPoslat] = useState(false);
   const [ucitava, podesiUcitava] = useState(false);
+  const idEmaila = useId();
 
   const posaljiKod = async (e) => {
     e?.preventDefault();
@@ -20,20 +22,16 @@ export default function ZaboravljenaSifra({ nazad, podesiPrikaziDialog }) {
     }
   };
 
-  const okvir = "bg-white p-8 rounded-lg shadow-md w-full max-w-sm";
-  const dugmePlavo =
-    "w-full bg-blue-500 text-white py-2 rounded-lg hover:bg-blue-600 transition-colors cursor-pointer disabled:opacity-60";
-  const dugmeSivo =
-    "w-full bg-gray-500 text-white py-2 rounded-lg hover:bg-gray-600 transition-colors cursor-pointer";
+  const okvir = "flex w-full flex-col gap-3 sm:w-96";
 
   if (kodPoslat) {
     return (
       <div className={okvir}>
-        <h2 className="text-xl font-semibold mb-4 text-gray-800">Unesite kod</h2>
+        <h3 className="text-h3">Unesite kod</h3>
 
         <PromenaSifreKodom email={email} naPonovnoSlanje={posaljiKod} />
 
-        <button className={`${dugmeSivo} mt-3`} onClick={() => podesiPrikaziDialog(false)}>
+        <button type="button" className={SPOREDNO_DUGME} onClick={() => podesiPrikaziDialog(false)}>
           Zatvori
         </button>
       </div>
@@ -42,27 +40,26 @@ export default function ZaboravljenaSifra({ nazad, podesiPrikaziDialog }) {
 
   return (
     <div className={okvir}>
-      <h2 className="text-xl font-semibold mb-1 text-gray-800">Zaboravili ste šifru?</h2>
-      <p className="text-gray-500 text-sm mb-5">
-        Unesite vaš email i poslaćemo vam šestocifreni kod za resetovanje šifre.
-      </p>
-      <form onSubmit={posaljiKod}>
-        <div className="mb-5">
-          <label className="block text-gray-700 mb-2">Email</label>
+      <p>Unesite vaš email i poslaćemo vam šestocifreni kod za resetovanje šifre.</p>
+      <form onSubmit={posaljiKod} className="flex flex-col gap-3.5">
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={idEmaila} className="text-sitno font-bold">Email</label>
           <input
+            id={idEmaila}
             type="email"
+            autoComplete="username"
             value={email}
             onChange={(e) => podesiEmail(e.target.value)}
-            className="w-full px-3 py-2 border rounded focus:outline-none focus:ring focus:border-blue-300"
+            className={KLASE_POLJA}
             required
             disabled={ucitava}
           />
         </div>
-        <button type="submit" disabled={ucitava} className={`${dugmePlavo} mb-3`}>
+        <button type="submit" disabled={ucitava} className={GLAVNO_DUGME}>
           {ucitava ? "Slanje..." : "Pošalji kod"}
         </button>
       </form>
-      <button className={dugmeSivo} onClick={nazad}>
+      <button type="button" className={SPOREDNO_DUGME} onClick={nazad}>
         Nazad
       </button>
     </div>
