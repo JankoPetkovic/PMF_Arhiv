@@ -24,13 +24,23 @@ class Departman extends Model
         return $this->hasMany(Smer::class, 'departman_id', 'departman_id');
     }
 
-    /** Departmani sa smerovima po nivou studija i njihovim predmetima, za jezičke u zaglavlju. */
+    /**
+     * Departmani sa smerovima po nivou studija i njihovim predmetima, za jezičke u zaglavlju.
+     * Najnoviji programi (najveća godina u zagradi) su prvi, stari bez godine na kraju.
+     */
     public static function zaZaglavlje(): Collection
     {
         return self::with(['smerovi.nivoStudija', 'smerovi.predmeti'])->get()->map(function ($departman) {
             $poNivou = [];
 
-            foreach ($departman->smerovi as $smer) {
+            // Nivoi ostaju redom (osnovne, master, doktorske).
+            $smerovi = $departman->smerovi->sortBy([
+                ['nivo_studija_id', 'asc'],
+                fn ($a, $b) => Smer::godinaAkreditacije($b->naziv_smera) <=> Smer::godinaAkreditacije($a->naziv_smera),
+                ['smer_id', 'asc'],
+            ]);
+
+            foreach ($smerovi as $smer) {
                 $poNivou[$smer->nivoStudija->nivo_studija][] = [
                     'id' => $smer->smer_id,
                     'naziv' => $smer->naziv_smera,

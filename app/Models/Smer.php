@@ -25,6 +25,15 @@ class Smer extends Model
         return $this->hasMany(Predmet::class, 'smer_id');
     }
 
+    /**
+     * Godina akreditacije iz naziva, npr. "Biologija (2021)" -> 2021.
+     * Stari programi bez godine u nazivu daju 0.
+     */
+    public static function godinaAkreditacije(string $naziv): int
+    {
+        return preg_match('/\((\d{4})\)/', $naziv, $pogodak) ? (int) $pogodak[1] : 0;
+    }
+
     public function departman()
     {
         return $this->belongsTo(Departman::class, 'departman_id');
