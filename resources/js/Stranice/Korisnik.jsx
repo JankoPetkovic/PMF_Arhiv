@@ -19,6 +19,7 @@ import ServisPredmeta from "../PomocniAlati/Servisi/ServisPredmeta";
 import ServisNivoaStudija from "../PomocniAlati/Servisi/ServisNivoaStudija";
 import PromenaSifreKodom from "../Komponente/PromenaSifreKodom";
 import PotvrdaVerifikacijeKodom from "../Komponente/PotvrdaVerifikacijeKodom";
+import RucnaVerifikacija from "../Komponente/RucnaVerifikacija";
 import { GLAVNO_DUGME } from "../PomocniAlati/klaseFormi";
 
 
@@ -315,6 +316,11 @@ export default function Korisnik(podaci){
                             </dl>
 
                             <StatusVerifikacije statusVerifikacije={korisnik.status_verifikacije} produziVerifikaciju={produziVerifikaciju}/>
+
+                            {/* Otvoren zahtev se vidi i kada polje za kod nije otvoreno. */}
+                            {svojProfil && !cekaKodVerifikacije && korisnik.rucna_verifikacija_zatrazena && !korisnik.status_verifikacije?.verifikovan && (
+                                <RucnaVerifikacija email={korisnik.korisnicki_email} />
+                            )}
 
                             {cekaKodVerifikacije && (
                                 <div className="border-t border-linija pt-4">

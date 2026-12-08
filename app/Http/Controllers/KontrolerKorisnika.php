@@ -293,6 +293,11 @@ class KontrolerKorisnika extends Controller
 
         $korisnik->azurirajKorisnika(['datum_verifikacije' => Carbon::now()]);
 
+        // Kod je ipak stigao, pa zahtev za ručnu verifikaciju više nije potreban.
+        if ($korisnik->rucna_verifikacija_zatrazena) {
+            $korisnik->forceFill(['rucna_verifikacija_zatrazena' => null])->save();
+        }
+
         $statusVerifikacije = $korisnik->statusVerifikacije();
 
         if (!$statusVerifikacije['verifikovan']) {
@@ -302,6 +307,30 @@ class KontrolerKorisnika extends Controller
         $korisnik->zabeleziAkcijuKorisnika('Verifikacija', 'Korisnik je uspesno verifikovan.');
 
         return response()->json($statusVerifikacije, 200);
+    }
+
+    /**
+     * Zahtev za ručnu verifikaciju, kada kod ne stiže mejlom. Administrator ga
+     * vidi na stranici korisnika i odobrava.
+     */
+    public function zatraziRucnuVerifikaciju(Request $zahtev)
+    {
+        /** @var \App\Models\Korisnik $korisnik */
+        $korisnik = $zahtev->user();
+
+        if ($korisnik->jeObrisan()) {
+            abort(404);
+        }
+
+        if (!$korisnik->rucna_verifikacija_zatrazena) {
+            $korisnik->forceFill(['rucna_verifikacija_zatrazena' => Carbon::now()])->save();
+            $korisnik->zabeleziAkcijuKorisnika('Verifikacija', 'Zatražena ručna verifikacija.');
+        }
+
+        return response()->json([
+            'message' => 'Zahtev je poslat. Administrator će ga pregledati.',
+            'rucna_verifikacija_zatrazena' => $korisnik->rucna_verifikacija_zatrazena->toIso8601String(),
+        ], 200);
     }
 
     public function prijaviProblem(Request $zahtev){
@@ -327,14 +356,91 @@ class KontrolerKorisnika extends Controller
 
         $korisnik = Korisnik::where('email', $zahtev->email)->first();
 
+        // Administrator je odobrio reset, a prijava stiže iz pregledača koji je
+        // poslao zahtev: umesto stare šifre traži se nova.
+        if ($korisnik && $korisnik->imaOdobrenReset($zahtev->cookie(Korisnik::KOLACIC_RESETA))) {
+            return response()->json([
+                'potrebnaNovaSifra' => true,
+                'message' => 'Administrator je odobrio reset šifre. Postavite novu šifru.',
+            ], 200);
+        }
+
         if (!$korisnik || !Hash::check($zahtev->sifra, $korisnik->sifra)) {
             return response()->json(['greska' => 'Nevalidni kredencijali'], 401);
         }
+
+        // Vlasnik zna šifru, pa otvoren zahtev za reset više nije potreban.
+        $korisnik->ponistiRucniReset();
 
         Auth::login($korisnik);
         $zahtev->session()->regenerate();
         $korisnik->zabeleziAkcijuKorisnika('Prijavljivanje');
         return response()->json($korisnik, 201);
+    }
+
+    /**
+     * Kod za reset ne stiže mejlom: zahtev ide administratoru. Kada ga odobri,
+     * pri sledećoj prijavi iz ovog pregledača korisnik postavlja novu šifru.
+     */
+    public function zatraziRucniReset(Request $zahtev)
+    {
+        $zahtev->validate(['email' => 'required|email']);
+
+        $kljucOgranicenja = 'rucni-reset:' . Str::lower($zahtev->email) . '|' . $zahtev->ip();
+
+        if (RateLimiter::tooManyAttempts($kljucOgranicenja, 3)) {
+            return response()->json([
+                'message' => 'Previše zahteva. Pokušajte ponovo za ' .
+                    ceil(RateLimiter::availableIn($kljucOgranicenja) / 60) . ' minuta.',
+            ], 429);
+        }
+
+        RateLimiter::hit($kljucOgranicenja, 3600);
+
+        // Isti odgovor bez obzira da li nalog postoji (sprečava enumeraciju korisnika).
+        $odgovor = response()->json([
+            'message' => 'Ako nalog postoji, zahtev je poslat administratoru.',
+        ], 200);
+
+        $korisnik = Korisnik::where('email', $zahtev->email)->whereNull('datum_brisanja_naloga')->first();
+
+        if ($korisnik) {
+            $token = $korisnik->zatraziRucniReset();
+            $korisnik->zabeleziAkcijuKorisnika('Reset šifre', 'Zatražen reset šifre preko administratora.');
+            $odgovor->withCookie(cookie(Korisnik::KOLACIC_RESETA, $token, 60 * 24 * 14));
+        }
+
+        return $odgovor;
+    }
+
+    /**
+     * Postavljanje nove šifre posle odobrenja administratora, iz pregledača
+     * koji je poslao zahtev. Na uspeh korisnik je odmah prijavljen.
+     */
+    public function postaviSifruPosleOdobrenja(Request $zahtev)
+    {
+        $zahtev->validate([
+            'email' => 'required|email',
+            'sifra' => 'required|string|min:6|confirmed:sifra_potvrda',
+        ]);
+
+        $korisnik = Korisnik::where('email', $zahtev->email)->first();
+
+        if (!$korisnik || !$korisnik->imaOdobrenReset($zahtev->cookie(Korisnik::KOLACIC_RESETA))) {
+            return response()->json(['message' => 'Zahtev za reset nije odobren ili je istekao.'], 422);
+        }
+
+        $korisnik->sifra = Hash::make($zahtev->sifra);
+        $korisnik->save();
+        $korisnik->ponistiRucniReset();
+        DB::table('password_reset_tokens')->where('email', $korisnik->email)->delete();
+
+        $korisnik->zabeleziAkcijuKorisnika('Reset šifre', 'Nova šifra postavljena posle odobrenja administratora.');
+
+        Auth::login($korisnik);
+        $zahtev->session()->regenerate();
+
+        return response()->json($korisnik, 201)->withoutCookie(Korisnik::KOLACIC_RESETA);
     }
     
     public function zatraziResetSifre(Request $zahtev)
@@ -488,6 +594,8 @@ class KontrolerKorisnika extends Controller
 
         $korisnik->sifra = Hash::make($zahtev->sifra);
         $korisnik->save();
+        // Kod je ipak stigao, pa zahtev administratoru više nije potreban.
+        $korisnik->ponistiRucniReset();
 
         DB::table('password_reset_tokens')->where('email', $zahtev->email)->delete();
 

@@ -5,13 +5,96 @@ import Navbar from "../Komponente/Alati/Navbar";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { KLASE_POLJA, GLAVNO_DUGME, SPOREDNO_DUGME, IVICNO_DUGME } from "../PomocniAlati/klaseFormi";
+import { datumPrikaz } from "../PomocniAlati/format";
 
 // Na telefonu se svaki red tabele prikazuje kao zaseban blok.
 const CELIJA = 'px-3 py-2 align-middle max-sm:block max-sm:px-0 max-sm:py-1';
 const ZAGLAVLJE_KOLONE = 'border-b-2 border-tekst px-3 py-2 text-left text-sitno text-tekst-2';
 
+/**
+ * Zahtevi korisnika kojima kod nije stigao mejlom (ručna verifikacija ili
+ * reset šifre). Admin proverava ime, mejl i broj indeksa, pa odobrava ili odbija.
+ *
+ * @param putanja         adresa za odobravanje (POST) i odbijanje (DELETE) zahteva
+ * @param porukaOdobreno  tekst obaveštenja posle odobravanja
+ */
+function ListaZahteva({ pocetniZahtevi, idNaslova, naslov, opis, putanja, porukaOdobreno }) {
+    const [zahtevi, podesiZahteve] = useState(pocetniZahtevi);
+    const [obradjujeId, podesiObradjujeId] = useState(null);
+
+    if (zahtevi.length === 0) return null;
+
+    const obradi = async (zahtev, odobri) => {
+        podesiObradjujeId(zahtev.korisnik_id);
+        try {
+            const adresa = putanja(zahtev.korisnik_id);
+            await (odobri ? axios.post(adresa) : axios.delete(adresa));
+            podesiZahteve((prethodni) => prethodni.filter((z) => z.korisnik_id !== zahtev.korisnik_id));
+            prikaziToastNotifikaciju(
+                odobri ? porukaOdobreno(zahtev) : "Zahtev je odbijen",
+                TipToastNotifikacije.Uspesno
+            );
+            // Osvežava broj na stavci menija.
+            router.reload({ only: ['brojZahteva'] });
+        } catch (greska) {
+            prikaziToastNotifikaciju(greska.response?.data?.message || "Greška pri obradi zahteva", TipToastNotifikacije.Greska);
+        } finally {
+            podesiObradjujeId(null);
+        }
+    };
+
+    return (
+        <section aria-labelledby={idNaslova} className="flex flex-col gap-3 rounded-ploca border-2 border-brend bg-list p-4 sm:p-6">
+            <div>
+                <h2 id={idNaslova} className="text-h2">
+                    {naslov} <span className="tabular-nums text-tekst-2">({zahtevi.length})</span>
+                </h2>
+                <p className="text-sitno text-tekst-2">{opis}</p>
+            </div>
+
+            <ul className="flex flex-col">
+                {zahtevi.map((z) => {
+                    const obradjuje = obradjujeId === z.korisnik_id;
+                    return (
+                        <li key={z.korisnik_id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-linija py-3 first:border-t-0">
+                            <div className="min-w-0 flex-1 basis-60 break-words [overflow-wrap:anywhere]">
+                                <span className="block font-bold">{z.ime} {z.prezime}</span>
+                                <span className="block text-sitno text-tekst-2">{z.email}</span>
+                                <span className="block text-sitno text-tekst-2">
+                                    Indeks: <span className="tabular-nums text-tekst">{z.broj_indeksa || '—'}</span>
+                                    {' · '}zatraženo {datumPrikaz(z.zatrazeno)}
+                                </span>
+                            </div>
+                            <div className="flex gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => obradi(z, true)}
+                                    disabled={obradjuje}
+                                    aria-label={`Odobri: ${naslov}, ${z.ime} ${z.prezime}`}
+                                    className={GLAVNO_DUGME}
+                                >
+                                    Odobri
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => obradi(z, false)}
+                                    disabled={obradjuje}
+                                    aria-label={`Odbij: ${naslov}, ${z.ime} ${z.prezime}`}
+                                    className={SPOREDNO_DUGME}
+                                >
+                                    Odbij
+                                </button>
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+        </section>
+    );
+}
+
 export default function AdminKorisnici() {
-    const { korisnici = [], uloge = [], pretraga = "" } = usePage().props;
+    const { korisnici = [], uloge = [], pretraga = "", zahteviVerifikacije = [], zahteviResetaSifre = [] } = usePage().props;
 
     const [unosPretrage, podesiUnosPretrage] = useState(pretraga);
     const [redovi, podesiRedove] = useState(korisnici);
@@ -68,8 +151,26 @@ export default function AdminKorisnici() {
                 <main className="mx-auto flex max-w-[1100px] flex-col gap-4 px-3 pt-4 pb-16 sm:gap-5 sm:px-6 sm:pt-6">
                     <div className="rounded-ploca bg-akcija-korisnici px-4 py-3 text-white sm:px-6 sm:py-4">
                         <h1 className="text-h1">Korisnici</h1>
-                        <p className="text-sitno">Dodela uloga korisnicima</p>
+                        <p className="text-sitno">Dodela uloga, ručna verifikacija i reset šifre</p>
                     </div>
+
+                    <ListaZahteva
+                        pocetniZahtevi={zahteviVerifikacije}
+                        idNaslova="zahtevi-verifikacije"
+                        naslov="Zahtevi za ručnu verifikaciju"
+                        opis="Kod im nije stigao mejlom. Pre odobravanja proverite da li ime i broj indeksa odgovaraju studentskom mejlu."
+                        putanja={(id) => `/admin/korisnici/${id}/verifikacija`}
+                        porukaOdobreno={(z) => `${z.ime} ${z.prezime} je verifikovan`}
+                    />
+
+                    <ListaZahteva
+                        pocetniZahtevi={zahteviResetaSifre}
+                        idNaslova="zahtevi-reseta"
+                        naslov="Zahtevi za reset šifre"
+                        opis="Kod za reset im nije stigao mejlom. Odobrite samo ako ste sigurni da je zahtev poslao vlasnik naloga (npr. javio vam se sa svog mejla). Posle odobrenja, pri sledećoj prijavi iz pregledača iz kog je poslao zahtev, postavlja novu šifru; odobrenje važi 7 dana."
+                        putanja={(id) => `/admin/korisnici/${id}/reset-sifre`}
+                        porukaOdobreno={(z) => `Reset šifre odobren za ${z.ime} ${z.prezime}`}
+                    />
 
                     <div className="flex flex-col gap-4 rounded-ploca bg-list p-4 sm:p-6">
                         <form role="search" onSubmit={pretrazi} className="flex flex-col gap-2 sm:flex-row">

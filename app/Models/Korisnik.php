@@ -32,10 +32,19 @@ class Korisnik extends Authenticatable
 
     protected $fillable = ['ime', 'prezime','email', 'broj_indeksa','datum_verifikacije', 'sifra', 'godina'];
 
-    protected $hidden = ['sifra'];
+    protected $hidden = ['sifra', 'reset_sifre_token'];
+
+    /** Koliko dana odobren reset šifre čeka da korisnik postavi novu šifru. */
+    public const RESET_ODOBRENJE_VAZI_DANA = 7;
+
+    /** Kolačić koji vezuje zahtev za reset šifre za pregledač iz kog je poslat. */
+    public const KOLACIC_RESETA = 'rucni_reset';
 
     protected $casts = [
         'datum_verifikacije' => 'datetime',
+        'rucna_verifikacija_zatrazena' => 'datetime',
+        'reset_sifre_zatrazen' => 'datetime',
+        'reset_sifre_odobren' => 'datetime',
     ];
 
     public function smerovi(){
@@ -99,6 +108,7 @@ class Korisnik extends Authenticatable
             'broj_indeksa' => $this ->broj_indeksa,
             'korisnicki_email' => $this->email,
             'status_verifikacije' => $this->statusVerifikacije(),
+            'rucna_verifikacija_zatrazena' => $this->rucna_verifikacija_zatrazena?->toIso8601String(),
             'smerovi_korisnika' => $this->smerovi->map(function ($smer) {
                     return [
                         'smer_id' => $smer->smer_id,
@@ -198,6 +208,59 @@ class Korisnik extends Authenticatable
         }
     }
 
+    /**
+     * Verifikacija bez koda, kada je administrator odobri. Briše i otvoren zahtev.
+     */
+    public function verifikujRucno(): void
+    {
+        $this->forceFill([
+            'datum_verifikacije' => Carbon::now(),
+            'rucna_verifikacija_zatrazena' => null,
+        ])->save();
+    }
+
+    /**
+     * Novi zahtev za reset šifre preko administratora. Vraća token koji ide u
+     * kolačić pregledača; u bazi ostaje samo heš. Novi zahtev poništava i
+     * ranije odobrenje, pa administrator mora ponovo da odobri.
+     */
+    public function zatraziRucniReset(): string
+    {
+        $token = \Illuminate\Support\Str::random(40);
+
+        $this->forceFill([
+            'reset_sifre_zatrazen' => Carbon::now(),
+            'reset_sifre_odobren' => null,
+            'reset_sifre_token' => hash('sha256', $token),
+        ])->save();
+
+        return $token;
+    }
+
+    /**
+     * Administrator je odobrio reset, odobrenje nije isteklo, a token iz
+     * kolačića odgovara zahtevu.
+     */
+    public function imaOdobrenReset(?string $token): bool
+    {
+        return $token
+            && $this->reset_sifre_token
+            && $this->reset_sifre_odobren
+            && $this->reset_sifre_odobren->gt(Carbon::now()->subDays(self::RESET_ODOBRENJE_VAZI_DANA))
+            && hash_equals($this->reset_sifre_token, hash('sha256', $token));
+    }
+
+    public function ponistiRucniReset(): void
+    {
+        if ($this->reset_sifre_zatrazen || $this->reset_sifre_odobren || $this->reset_sifre_token) {
+            $this->forceFill([
+                'reset_sifre_zatrazen' => null,
+                'reset_sifre_odobren' => null,
+                'reset_sifre_token' => null,
+            ])->save();
+        }
+    }
+
     public function zabeleziAkcijuKorisnika($tipAkcije, $poruka = null)
     {
         return KorisnickaAkcija::zabeleziAkciju($this->korisnik_id, $tipAkcije, $poruka);
@@ -235,6 +298,10 @@ class Korisnik extends Authenticatable
                 'datum_verifikacije' => null,
                 'tip_uloge_korisnika_id' => TipUlogeKorisnika::where('naziv', 'Gost')->value('id') ?? $this->tip_uloge_korisnika_id,
                 'datum_brisanja_naloga' => now(),
+                'rucna_verifikacija_zatrazena' => null,
+                'reset_sifre_zatrazen' => null,
+                'reset_sifre_odobren' => null,
+                'reset_sifre_token' => null,
             ])->save();
         });
     }

@@ -5,17 +5,9 @@ import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import InputPoljeSaGreskom from "./Alati/InputPoljeSaGreskom";
 import UnosKoda from "./Alati/UnosKoda";
 import { GLAVNO_DUGME, TEKST_DUGME } from "../PomocniAlati/klaseFormi";
+import { prvaGreskaSifre } from "../PomocniAlati/pravilaSifre";
 
 const KORAK = { KOD: "kod", SIFRA: "sifra", GOTOVO: "gotovo" };
-
-const prvaGreskaSifre = (sifra) => {
-  if (sifra.length < 8) return "Šifra mora imati najmanje 8 karaktera.";
-  if (!/[A-Z]/.test(sifra)) return "Šifra mora sadržati najmanje jedno veliko slovo.";
-  if (!/[a-z]/.test(sifra)) return "Šifra mora sadržati najmanje jedno malo slovo.";
-  if (!/[0-9]/.test(sifra)) return "Šifra mora sadržati najmanje jedan broj.";
-  if (!/[!@#$%^&*(),.?":{}|<>]/.test(sifra)) return "Šifra mora sadržati najmanje jedan specijalni znak.";
-  return null;
-};
 
 /**
  * Unos koda iz mejla, pa postavljanje nove sifre.

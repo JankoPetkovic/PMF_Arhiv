@@ -3,6 +3,7 @@ import ServisKorisnika from "../PomocniAlati/Servisi/ServisKorisnika";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import UnosKoda from "./Alati/UnosKoda";
+import RucnaVerifikacija from "./RucnaVerifikacija";
 import { GLAVNO_DUGME, TEKST_DUGME } from "../PomocniAlati/klaseFormi";
 
 /**
@@ -71,6 +72,8 @@ export default function PotvrdaVerifikacijeKodom({ email, naPonovnoSlanje, naUsp
       <button type="button" onClick={ponoviSlanje} disabled={ucitava} className={`${TEKST_DUGME} self-start`}>
         Pošalji novi kod
       </button>
+
+      <RucnaVerifikacija email={email} />
     </div>
   );
 }

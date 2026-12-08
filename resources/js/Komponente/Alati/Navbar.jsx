@@ -28,7 +28,7 @@ export default function Navbar({ smerovi })
     const [prikazDialogaPrijave, podesiPrikazDialogaPrijave] = useState(false);
     const [prikazDialogaRegistracije, podesiPrikazDialogaRegistracije] = useState(false);
     const [ekranPrijave, podesiEkranPrijave] = useState('prijava'); // 'prijava' | 'reset-sifre'
-    const { ulogovanKorisnik, donacijeUkljucene, departmaniZaglavlja } = usePage().props;
+    const { ulogovanKorisnik, donacijeUkljucene, departmaniZaglavlja, brojZahteva } = usePage().props;
     // Početna prosleđuje `smerovi`; ostale stranice koriste deljeni prop.
     const departmani = smerovi ?? departmaniZaglavlja;
     const { url } = usePage();
@@ -94,6 +94,9 @@ export default function Navbar({ smerovi })
             natpis: 'Administracija korisnika',
             Ikonica: FaUsersCog,
             boja: 'bg-akcija-korisnici',
+            // Zahtevi koji čekaju admina: ručna verifikacija i reset šifre
+            oznaka: brojZahteva || null,
+            opisOznake: 'zahteva na čekanju',
             klik: () => router.visit('/admin/korisnici'),
         },
         jeAdmin && {

@@ -1,12 +1,14 @@
 import { useId, useState } from "react";
 import ServisKorisnika from "../PomocniAlati/Servisi/ServisKorisnika";
 import PromenaSifreKodom from "./PromenaSifreKodom";
+import RucniResetSifre from "./RucniResetSifre";
 import { KLASE_POLJA, GLAVNO_DUGME, SPOREDNO_DUGME } from "../PomocniAlati/klaseFormi";
 
 export default function ZaboravljenaSifra({ nazad, podesiPrikaziDialog }) {
   const [email, podesiEmail] = useState("");
   const [kodPoslat, podesiKodPoslat] = useState(false);
   const [ucitava, podesiUcitava] = useState(false);
+  const [sifraPromenjena, podesiSifraPromenjena] = useState(false);
   const idEmaila = useId();
 
   const posaljiKod = async (e) => {
@@ -29,7 +31,9 @@ export default function ZaboravljenaSifra({ nazad, podesiPrikaziDialog }) {
       <div className={okvir}>
         <h3 className="text-h3">Unesite kod</h3>
 
-        <PromenaSifreKodom email={email} naPonovnoSlanje={posaljiKod} />
+        <PromenaSifreKodom email={email} naPonovnoSlanje={posaljiKod} naZavrsetak={() => podesiSifraPromenjena(true)} />
+
+        {!sifraPromenjena && <RucniResetSifre email={email} />}
 
         <button type="button" className={SPOREDNO_DUGME} onClick={() => podesiPrikaziDialog(false)}>
           Zatvori

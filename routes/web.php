@@ -51,6 +51,8 @@ Route::inertia('/pravila', 'Pravila')->name('pravila');
 
 // Brisanje sopstvenog naloga (potvrda lozinkom)
 Route::delete('/nalog', [KontrolerKorisnika::class, 'obrisiNalog'])->middleware(['auth', 'throttle:5,1']);
+// Zahtev za ručnu verifikaciju, kada kod ne stigne mejlom
+Route::post('/verifikacija/rucno', [KontrolerKorisnika::class, 'zatraziRucnuVerifikaciju'])->middleware(['auth', 'throttle:5,1']);
 
 // Upis uplata za godišnji cilj (samo admin, provera u kontroleru).
 Route::post('/podrzi/uplate', [KontrolerDonacija::class, 'dodajUplatu']);
@@ -71,6 +73,9 @@ Route::post('/prijavi-problem', [KontrolerKorisnika::class, 'prijaviProblem'])->
 Route::post('/zatrazi-reset-sifre', [KontrolerKorisnika::class, 'zatraziResetSifre']);
 Route::post('/potvrdi-kod-reset', [KontrolerKorisnika::class, 'potvrdiKodZaReset']);
 Route::post('/reset-sifre', [KontrolerKorisnika::class, 'resetujSifru']);
+// Reset šifre uz odobrenje administratora, kada kod ne stigne mejlom
+Route::post('/reset-sifre/rucno', [KontrolerKorisnika::class, 'zatraziRucniReset'])->middleware('throttle:10,1');
+Route::post('/reset-sifre/rucno/nova', [KontrolerKorisnika::class, 'postaviSifruPosleOdobrenja'])->middleware('throttle:5,1');
 
 
 //Kontroler Tipova materijala
@@ -108,6 +113,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Admin: upravljanje ulogama korisnika
     Route::get('/admin/korisnici', [KontrolerAdminKorisnika::class, 'prikaziUpravljanjeUlogama'])->name('admin.korisnici');
     Route::patch('/admin/korisnici/{id}/uloga', [KontrolerAdminKorisnika::class, 'dodeliUlogu']);
+    Route::post('/admin/korisnici/{id}/verifikacija', [KontrolerAdminKorisnika::class, 'odobriVerifikaciju']);
+    Route::delete('/admin/korisnici/{id}/verifikacija', [KontrolerAdminKorisnika::class, 'odbijVerifikaciju']);
+    Route::post('/admin/korisnici/{id}/reset-sifre', [KontrolerAdminKorisnika::class, 'odobriResetSifre']);
+    Route::delete('/admin/korisnici/{id}/reset-sifre', [KontrolerAdminKorisnika::class, 'odbijResetSifre']);
 
 
     //Kontroler departmana

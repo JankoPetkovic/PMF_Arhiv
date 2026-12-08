@@ -6,6 +6,7 @@ import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { objaviPromenuMaterijala } from "../PomocniAlati/dogadjajiMaterijala";
 import { router } from "@inertiajs/react";
 import { KLASE_POLJA, GLAVNO_DUGME, SPOREDNO_DUGME, TEKST_DUGME } from "../PomocniAlati/klaseFormi";
+import NovaSifraPosleOdobrenja from "./NovaSifraPosleOdobrenja";
 
 
 export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvoriResetSifre}) {
@@ -14,8 +15,17 @@ export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvo
     sifra: ""
   })
   const [prikaziSifru, podesiPrikazivanjeSifre] = useState(false);
+  // Administrator je odobrio reset: umesto prijave se postavlja nova šifra.
+  const [novaSifra, podesiNovuSifru] = useState(false);
   const id = useId();
   const natpisOka = prikaziSifru ? "Sakrij šifru" : "Prikaži šifru";
+
+  const prijavljen = (korisnik) => {
+    podesiPrikaziDialog(false)
+    prikaziToastNotifikaciju("Dobrodošao/la - " + korisnik.ime, TipToastNotifikacije.Uspesno)
+    router.reload();
+    objaviPromenuMaterijala();
+  };
 
   const obradiPrijavljivanje = async (e) => {
     e.preventDefault();
@@ -24,10 +34,11 @@ export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvo
         email: podaci.email,
         sifra: podaci.sifra,
       }, { withCredentials: true })
-      podesiPrikaziDialog(false)
-      prikaziToastNotifikaciju("Dobrodošao/la - " + odgovor.data.ime, TipToastNotifikacije.Uspesno)
-      router.reload();
-      objaviPromenuMaterijala();
+      if (odgovor.data?.potrebnaNovaSifra) {
+        podesiNovuSifru(true);
+        return;
+      }
+      prijavljen(odgovor.data);
     } catch(greska){
       if (greska.response?.status === 401) {
         prikaziToastNotifikaciju("Neispravan email ili lozinka", TipToastNotifikacije.Greska)
@@ -38,6 +49,18 @@ export default function PrijaviSe({otvoriRegistraciju, podesiPrikaziDialog, otvo
     }
   };
 
+
+  if (novaSifra) {
+    return (
+      <div className="flex w-full flex-col gap-3 sm:w-96">
+        <NovaSifraPosleOdobrenja
+          email={podaci.email}
+          naUspeh={prijavljen}
+          nazad={() => podesiNovuSifru(false)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full flex-col gap-3 sm:w-96">
