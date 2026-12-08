@@ -4,12 +4,11 @@ import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServi
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { koristiGlobalniKontekst } from "../Konteksti";
 import PrikazMaterijala from "../Komponente/PrikazMaterijala";
-import CarouselParlamenta from "../Komponente/CarouselParlamenta";
 import { usePage } from '@inertiajs/react';
 
-export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoiStudija, dostupniTipoviMaterijala, dostupniMaterijali, najnovijeObjave = []}){
+export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoiStudija, dostupniTipoviMaterijala, dostupniMaterijali}){
   const {podesiPodatke} = koristiGlobalniKontekst();
-  const { ulogovanKorisnik, prikaziParlament } = usePage().props;
+  const { ulogovanKorisnik } = usePage().props;
   const [tekstMaterijala, podesiTekstMaterijal] = useState('Najnoviji materijali: ')
 
   
@@ -39,7 +38,6 @@ export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoi
       <Navbar smerovi={smerovi} />
       <main className="mx-auto flex max-w-[1640px] flex-col gap-5 px-3 pt-4 pb-16 sm:gap-8 sm:px-6 sm:pt-7">
         <PrikazMaterijala materijali={dostupniMaterijali.data} tekst={tekstMaterijala} />
-        {prikaziParlament && <CarouselParlamenta objave={najnovijeObjave} />}
       </main>
     </div>
   </div>

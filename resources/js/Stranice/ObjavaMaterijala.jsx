@@ -448,6 +448,9 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
             />
 
             <p className="text-sitno text-tekst-2">Izbor važi za sve fajlove u ovoj objavi.</p>
+            <p className="text-sitno text-tekst-2">
+                Objavom potvrđujete da imate pravo da delite ove fajlove (vidi <a className="font-bold underline" href="/pravila#materijali" target="_blank" rel="noopener noreferrer">pravila objavljivanja</a>).
+            </p>
 
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-between">
                 <button

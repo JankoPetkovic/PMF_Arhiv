@@ -38,6 +38,7 @@ class KontrolerAdminKorisnika extends Controller
         $pretraga = $zahtev->input('pretraga');
 
         $korisnici = Korisnik::with('tipUloge')
+            ->whereNull('datum_brisanja_naloga')
             ->when($pretraga, function ($upit) use ($pretraga) {
                 $upit->where(function ($p) use ($pretraga) {
                     $p->where('ime', 'like', "%{$pretraga}%")

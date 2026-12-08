@@ -10,7 +10,8 @@ import TablePagination from '@mui/material/TablePagination';
 import { CircularProgress } from '@mui/material';
 import { FiDownload } from "react-icons/fi";
 import InputPoljeSaGreskom from "../Komponente/Alati/InputPoljeSaGreskom";
-import { router } from "@inertiajs/react";
+import { router, usePage } from "@inertiajs/react";
+import BrisanjeNaloga from "../Komponente/BrisanjeNaloga";
 import ServisDepartmana from "../PomocniAlati/Servisi/ServisDepartmana";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
@@ -241,6 +242,9 @@ export default function Korisnik(podaci){
     }, [izabraneInformacije.izabranaStranica, izabraneInformacije.izabranBrMaterijalaPoStranici]);
 
     const jeAdmin = korisnik.uloga == "Admin";
+    // Nalog može da obriše samo njegov vlasnik, ne admin koji gleda tuđi profil.
+    const { ulogovanKorisnik } = usePage().props;
+    const svojProfil = ulogovanKorisnik?.korisnik_id === korisnik.korisnik_id;
     const jeMenadzer = korisnik.uloga == "Menadzer";
     const inicijali = `${korisnik.ime?.[0] ?? ''}${korisnik.prezime?.[0] ?? ''}`.toUpperCase();
 
@@ -370,6 +374,8 @@ export default function Korisnik(podaci){
                                     </button>
                                 </>
                             )}
+
+                            {svojProfil && <BrisanjeNaloga />}
                         </div>
 
                         {jeAdmin &&

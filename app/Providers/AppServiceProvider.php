@@ -46,7 +46,8 @@ class AppServiceProvider extends ServiceProvider
                 else
                     return null;
             },
-            'prikaziParlament' => fn() => config('parlament.prikazi'),
+            'sajt' => fn() => config('sajt'),
+            'donacijeUkljucene' => fn() => \App\Http\Controllers\KontrolerDonacija::ukljucene(),
             // Početna iste podatke već dobija kao prop `smerovi`.
             'departmaniZaglavlja' => fn() => request()->routeIs('home') ? null : Departman::zaZaglavlje(),
         ]);

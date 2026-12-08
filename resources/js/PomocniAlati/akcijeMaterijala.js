@@ -1,4 +1,5 @@
 // Radnje nad materijalom koje dele kartica i stranica materijala.
+import axios from 'axios';
 import { prikaziToastNotifikaciju } from './ToastNotifikacijaServis';
 import TipToastNotifikacije from './TipToastNotifikacije';
 
@@ -29,6 +30,8 @@ export const preuzmiMaterijal = (materijal) => {
     link.href = `/storage/${materijal.putanja_fajla}`;
     link.download = materijal.naziv;
     link.click();
+    // Brojač preuzimanja za analitiku; greška ne sme da smeta preuzimanju.
+    axios.post(`/materijal/${materijal.materijal_id}/preuzeto`).catch(() => {});
 };
 
 const napraviSlug = (tekst) =>

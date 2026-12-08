@@ -222,8 +222,10 @@ class Materijal extends Model
             'nivo_studija' => $materijal->predmet->smer->nivoStudija->nivo_studija ?? null,
             'tip' => $materijal->podtipMaterijala->tip->naziv ?? null,
             'podtip' => $materijal->podtipMaterijala->naziv ?? null,
-            // Mejl autora ne ide neprijavljenim posetiocima.
-            'korisnik' => Auth::check() ? ($materijal->korisnik->email ?? null) : null,
+            // Mejl autora ne ide neprijavljenim posetiocima, a obrisan nalog nema mejl.
+            'korisnik' => Auth::check() && $materijal->korisnik && !$materijal->korisnik->jeObrisan()
+                ? $materijal->korisnik->email
+                : null,
             'prosecna_ocena' => $materijal->ocene_avg_ocena !== null ? round((float) $materijal->ocene_avg_ocena, 2) : 0,
             'broj_ocena' => $materijal->ocene_count ?? 0,
             'broj_komentara' => $materijal->komentari_count ?? 0,

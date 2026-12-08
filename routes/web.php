@@ -18,9 +18,9 @@ use App\Http\Controllers\KontrolerSmerova;
 use App\Http\Controllers\KontrolerPodtipovaMaterijala;
 use App\Http\Controllers\KontrolerAdminKorisnika;
 use App\Http\Controllers\KontrolerDriveImporta;
-use App\Http\Controllers\KontrolerParlamentObjava;
-use App\Http\Controllers\KontrolerAnkete;
 use App\Http\Controllers\KontrolerKomentara;
+use App\Http\Controllers\KontrolerDonacija;
+use App\Http\Controllers\KontrolerAnalitike;
 
 //Kontroler pocetne stranice
 Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
@@ -34,11 +34,30 @@ Route::get('/m/{id}/{slug?}', [KontrolerMaterijala::class, 'deli'])
 Route::get('/materijal/{id}', [KontrolerMaterijala::class, 'stranica'])
     ->where('id', '[0-9]+')
     ->name('materijali.stranica');
+Route::post('/materijal/{id}/preuzeto', [KontrolerAnalitike::class, 'preuzeto'])
+    ->where('id', '[0-9]+')
+    ->middleware('throttle:60,1');
 Route::get('/komentari', [KontrolerKomentara::class, 'index'])->name('komentari.index');
 Route::middleware('auth')->group(function () {
     Route::post('/komentari', [KontrolerKomentara::class, 'store'])->middleware('throttle:20,1')->name('komentari.store');
     Route::delete('/komentari/{id}', [KontrolerKomentara::class, 'destroy'])->name('komentari.destroy');
 });
+
+// Dobrovoljni prilozi: broj računa i IPS QR kod (podaci iz .env)
+Route::get('/podrzi', [KontrolerDonacija::class, 'index'])->name('donacije');
+
+// Uslovi korišćenja i privatnost
+Route::inertia('/pravila', 'Pravila')->name('pravila');
+
+// Brisanje sopstvenog naloga (potvrda lozinkom)
+Route::delete('/nalog', [KontrolerKorisnika::class, 'obrisiNalog'])->middleware(['auth', 'throttle:5,1']);
+
+// Upis uplata za godišnji cilj (samo admin, provera u kontroleru).
+Route::post('/podrzi/uplate', [KontrolerDonacija::class, 'dodajUplatu']);
+Route::delete('/podrzi/uplate/{id}', [KontrolerDonacija::class, 'obrisiUplatu'])->where('id', '[0-9]+');
+
+// Analitika sajta: samo admin (stavka u meniju), svima ostalima 404.
+Route::get('/analitika', [KontrolerAnalitike::class, 'index'])->name('analitika');
 
 //Kontroler Korisnika
 Route::get('korisnik/registracija', [KontrolerKorisnika::class, 'create'])->name('korisnik.create');
@@ -71,12 +90,6 @@ Route::resource('predmeti', KontrolerPredmeta::class)->except(['store']);
 //Kontroler Nivoa studija
 Route::resource('nivo-studija', KontrolerNivoaStudija::class);
 
-// Objave parlamenta — javni pregled (carousel vodi ovde). Ceo feature iza flag-a.
-if (config('parlament.prikazi')) {
-    Route::get('/parlament', [KontrolerParlamentObjava::class, 'index'])->name('parlament.index');
-    // Slanje odgovora na anketu — javno (identitet se prikuplja u formi).
-    Route::post('/anketa/{anketaId}/odgovor', [KontrolerAnkete::class, 'posaljiOdgovor'])->middleware('throttle:20,1');
-}
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('korisnik', KontrolerKorisnika::class)->except(['create', 'store']);
@@ -96,18 +109,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/admin/korisnici', [KontrolerAdminKorisnika::class, 'prikaziUpravljanjeUlogama'])->name('admin.korisnici');
     Route::patch('/admin/korisnici/{id}/uloga', [KontrolerAdminKorisnika::class, 'dodeliUlogu']);
 
-    // Objave parlamenta — upravljanje (samo predstavnik, provera u kontroleru)
-    if (config('parlament.prikazi')) {
-        Route::post('/parlament', [KontrolerParlamentObjava::class, 'store']);
-        Route::post('/parlament/{id}', [KontrolerParlamentObjava::class, 'update']); // POST zbog multipart (slika)
-        Route::delete('/parlament/{id}', [KontrolerParlamentObjava::class, 'destroy']);
-
-        // Ankete (poll-ovi) na objavama
-        Route::post('/parlament/{objavaId}/anketa', [KontrolerAnkete::class, 'sacuvaj']);
-        Route::delete('/parlament/{objavaId}/anketa', [KontrolerAnkete::class, 'obrisi']);
-        Route::get('/anketa/{anketaId}/rezultati', [KontrolerAnkete::class, 'eksport'])->name('anketa.rezultati');
-        Route::get('/anketa/{anketaId}/rezime', [KontrolerAnkete::class, 'rezime']);
-    }
 
     //Kontroler departmana
     Route::resource('departmani', KontrolerDepartmana::class)->only(['store']);

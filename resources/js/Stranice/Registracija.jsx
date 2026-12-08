@@ -132,6 +132,10 @@ export default function Registracija({podesiPrikaziDialog}) {
         tipPolja="potvrda_sifre"
       />
 
+      <p className="text-sitno text-tekst-2">
+        Registracijom prihvatate <a className="font-bold underline" href="/pravila#uslovi" target="_blank" rel="noopener noreferrer">Uslove korišćenja</a> i <a className="font-bold underline" href="/pravila#privatnost" target="_blank" rel="noopener noreferrer">Politiku privatnosti</a>.
+      </p>
+
       <button type="submit" disabled={procesuiranje} aria-busy={procesuiranje} className={GLAVNO_DUGME}>
         {procesuiranje ? "Registrujem..." : "Registruj se"}
       </button>

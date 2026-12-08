@@ -8,6 +8,7 @@ import { ToastContainer } from 'react-toastify';
 import { ThemeProvider } from '@mui/material/styles';
 import { useTema } from './PomocniAlati/Hooks/useTema';
 import { napraviMuiTemu } from './PomocniAlati/muiTema';
+import Podnozje from './Komponente/Podnozje';
 
 function OmotacTeme({ children }) {
   const { tema } = useTema();
@@ -19,7 +20,10 @@ function OmotacTeme({ children }) {
 createInertiaApp({
   resolve: name => {
     const pages = import.meta.glob('./Stranice/**/*.jsx', { eager: true })
-    return pages[`./Stranice/${name}.jsx`]
+    const stranica = pages[`./Stranice/${name}.jsx`]
+    // Svaka stranica dobija podnožje (osim ako ima svoj raspored).
+    stranica.default.layout ??= (sadrzaj) => <>{sadrzaj}<Podnozje /></>
+    return stranica
   },
   setup({ el, App, props }) {
     createRoot(el).render(

@@ -202,4 +202,40 @@ class Korisnik extends Authenticatable
     {
         return KorisnickaAkcija::zabeleziAkciju($this->korisnik_id, $tipAkcije, $poruka);
     }
+
+    public function jeObrisan(): bool
+    {
+        return $this->datum_brisanja_naloga !== null;
+    }
+
+    /**
+     * Brisanje naloga na zahtev korisnika. Red ostaje (inače bi baza obrisala i sve
+     * njegove materijale), ali se brišu svi lični podaci, komentari, prijave problema,
+     * dnevnik radnji i kodovi. Materijali i ocene ostaju u arhivu bez imena autora.
+     */
+    public function obrisiNalog(): void
+    {
+        DB::transaction(function () {
+            $stariMejl = $this->email;
+
+            Komentar::where('korisnik_id', $this->korisnik_id)->delete();
+            Problem::where('korisnik_id', $this->korisnik_id)->delete();
+            KorisnickaAkcija::where('korisnik_id', $this->korisnik_id)->delete();
+            $this->smerovi()->detach();
+            $this->predmeti()->detach();
+            DB::table('password_reset_tokens')->where('email', $stariMejl)->delete();
+            DB::table('verifikacioni_kodovi')->where('email', $stariMejl)->delete();
+
+            $this->forceFill([
+                'ime' => 'Obrisan',
+                'prezime' => 'korisnik',
+                'email' => "obrisan-{$this->korisnik_id}@obrisan.invalid",
+                'broj_indeksa' => '',
+                'sifra' => Hash::make(\Illuminate\Support\Str::random(40)),
+                'datum_verifikacije' => null,
+                'tip_uloge_korisnika_id' => TipUlogeKorisnika::where('naziv', 'Gost')->value('id') ?? $this->tip_uloge_korisnika_id,
+                'datum_brisanja_naloga' => now(),
+            ])->save();
+        });
+    }
 }

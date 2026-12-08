@@ -13,7 +13,6 @@ use App\Models\Departman;
 use App\Models\NivoStudija;
 use App\Models\TipMaterijala;
 use App\Models\Materijal;
-use App\Models\ParlamentObjava;
 
 class KontrolerPocetneStranice extends Controller
 {
@@ -37,21 +36,12 @@ class KontrolerPocetneStranice extends Controller
 
         $materijali = Materijal::filtriraj($filteri);
 
-        $najnovijeObjave = config('parlament.prikazi')
-            ? ParlamentObjava::with(['autor', 'anketa.pitanja.opcije'])
-                ->orderByDesc('datum_objave')
-                ->limit(10)
-                ->get()
-                ->map(fn($o) => $o->zaPrikaz())
-            : [];
-
         return Inertia::render('Home', [
             'smerovi' => $podaci,
             'dostupniDepartmani' => $departmani,
             'dostupniNivoiStudija' => $nivoiStudija,
             'dostupniTipoviMaterijala' => $tipoviMaterijala,
             'dostupniMaterijali' => $materijali,
-            'najnovijeObjave' => $najnovijeObjave,
         ]);
     }
 

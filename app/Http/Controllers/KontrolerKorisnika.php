@@ -79,7 +79,7 @@ class KontrolerKorisnika extends Controller
             $prijavljenKorisnik = Auth::user();
 
             if($prijavljenKorisnik->korisnik_id == $id || $prijavljenKorisnik->tipUloge->naziv === 'Admin'){
-                $trazeniKorisnik = Korisnik::findOrFail($id);
+                $trazeniKorisnik = Korisnik::whereNull('datum_brisanja_naloga')->findOrFail($id);
                 $podaciKorisnika = $trazeniKorisnik->prikaziKorisnika();
                 $dostupniSmerovi = Smer::all()->toArray();
                 $dostupniPredmeti = Predmet::whereIn('smer_id', array_column($podaciKorisnika['smerovi_korisnika'], 'id'))->get()->toArray();
@@ -147,6 +147,41 @@ class KontrolerKorisnika extends Controller
     public function destroy(string $id)
     {
         //
+    }
+
+    /**
+     * Korisnik briše sopstveni nalog, uz potvrdu lozinkom.
+     * Ruta: DELETE /nalog. Materijali ostaju u arhivu bez imena autora.
+     */
+    public function obrisiNalog(Request $zahtev)
+    {
+        $zahtev->validate(['sifra' => 'required|string']);
+
+        /** @var Korisnik $korisnik */
+        $korisnik = $zahtev->user();
+
+        if (!Hash::check($zahtev->sifra, $korisnik->sifra)) {
+            return response()->json(['errors' => ['sifra' => ['Pogrešna lozinka.']]], 422);
+        }
+
+        // Sajt ne sme da ostane bez administratora.
+        if ($korisnik->tipUloge?->naziv === 'Admin') {
+            $drugihAdmina = Korisnik::where('tip_uloge_korisnika_id', $korisnik->tip_uloge_korisnika_id)
+                ->whereKeyNot($korisnik->korisnik_id)
+                ->whereNull('datum_brisanja_naloga')
+                ->count();
+            if ($drugihAdmina === 0) {
+                return response()->json(['errors' => ['sifra' => ['Vi ste jedini admin. Prvo dodelite admin ulogu nekom drugom.']]], 422);
+            }
+        }
+
+        $korisnik->obrisiNalog();
+
+        Auth::logout();
+        $zahtev->session()->invalidate();
+        $zahtev->session()->regenerateToken();
+
+        return response()->json(['poruka' => 'Nalog je obrisan.']);
     }
  
     public function statusVerifikacije(Request $zahtev){

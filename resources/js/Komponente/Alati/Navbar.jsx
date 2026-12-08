@@ -7,8 +7,7 @@ import { FaRegUserCircle } from "react-icons/fa";
 import { MdLogout, MdContrast } from "react-icons/md";
 import Dialog from "../Dialog";
 import ObjavaMaterijala from "../../Stranice/ObjavaMaterijala";
-import { FaUpload, FaGoogleDrive, FaBullhorn, FaUsersCog } from "react-icons/fa";
-import { Tooltip } from "@mui/material";
+import { FaUpload, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar } from "react-icons/fa";
 import { BiSupport } from "react-icons/bi";
 import VerifikacijaDialog from "../VerifikacijaDialog"
 import PrijaviProblem from "./PrijaviProblem";
@@ -29,7 +28,7 @@ export default function Navbar({ smerovi })
     const [prikazDialogaPrijave, podesiPrikazDialogaPrijave] = useState(false);
     const [prikazDialogaRegistracije, podesiPrikazDialogaRegistracije] = useState(false);
     const [ekranPrijave, podesiEkranPrijave] = useState('prijava'); // 'prijava' | 'reset-sifre'
-    const { ulogovanKorisnik, prikaziParlament, departmaniZaglavlja } = usePage().props;
+    const { ulogovanKorisnik, donacijeUkljucene, departmaniZaglavlja } = usePage().props;
     // Početna prosleđuje `smerovi`; ostale stranice koriste deljeni prop.
     const departmani = smerovi ?? departmaniZaglavlja;
     const { url } = usePage();
@@ -75,7 +74,7 @@ export default function Navbar({ smerovi })
     const verifikovan = ulogovanKorisnik?.status_verifikacije?.verifikovan;
     const jeAdmin = ulogovanKorisnik?.uloga === 'Admin';
 
-    // Redosled je redosled na ekranu. `uMeniju` na telefonu ide u meni.
+    // Sve radnje su u hamburger meniju, ovim redom.
     const radnje = [
         ulogovanKorisnik && {
             natpis: verifikovan ? 'Objavi materijal' : 'Verifikacija potrebna',
@@ -90,21 +89,24 @@ export default function Navbar({ smerovi })
             Ikonica: FaGoogleDrive,
             boja: 'bg-akcija-drive',
             klik: () => router.visit('/admin/import-drive'),
-            uMeniju: true,
         },
         jeAdmin && {
             natpis: 'Administracija korisnika',
             Ikonica: FaUsersCog,
             boja: 'bg-akcija-korisnici',
             klik: () => router.visit('/admin/korisnici'),
-            uMeniju: true,
         },
-        prikaziParlament && {
-            natpis: 'Objave parlamenta',
-            Ikonica: FaBullhorn,
-            boja: 'bg-parlament',
-            klik: () => router.visit('/parlament'),
-            uMeniju: true,
+        jeAdmin && {
+            natpis: 'Analitika',
+            Ikonica: FaChartBar,
+            boja: 'bg-akcija-analitika',
+            klik: () => router.visit('/analitika'),
+        },
+        donacijeUkljucene && {
+            natpis: 'Podrži arhiv',
+            Ikonica: FaHeart,
+            boja: 'bg-akcija-donacija',
+            klik: () => router.visit('/podrzi'),
         },
         {
             natpis: 'Podrška',
@@ -118,25 +120,24 @@ export default function Navbar({ smerovi })
             boja: 'bg-akcija-profil',
             klik: obradiKlikProfila,
         },
-        naKorisnickojStranici && ulogovanKorisnik && {
-            natpis: 'Odjavi se',
-            Ikonica: MdLogout,
-            boja: 'bg-akcija-profil',
-            klik: odjaviKorisnika,
-        },
         {
             natpis: tema === 'tamna' ? 'Uključi svetlu temu' : 'Uključi tamnu temu',
             Ikonica: MdContrast,
             boja: 'bg-akcija-tema',
             klik: promeniTemu,
         },
+        // Odjava je uvek poslednja, na svakoj stranici.
+        ulogovanKorisnik && {
+            natpis: 'Odjavi se',
+            Ikonica: MdLogout,
+            boja: 'bg-akcija-profil',
+            klik: odjaviKorisnika,
+        },
     ].filter(Boolean);
-
-    const stavkeMenija = radnje.filter((radnja) => radnja.uMeniju);
 
     return(
         <header className="relative z-40 flex flex-wrap items-stretch gap-x-4 bg-glava px-2.5 md:px-6">
-            <div className="flex w-23 flex-none items-center py-2">
+            <div className="flex flex-none items-center">
                 <Logo/>
             </div>
 
@@ -147,20 +148,8 @@ export default function Navbar({ smerovi })
                 />
             )}
 
-            <div role="group" aria-label="Radnje" className="ml-auto flex items-end gap-1 self-end">
-                {radnje.map(({ natpis, Ikonica, boja, klik, uMeniju }) => (
-                    <Tooltip key={natpis} title={natpis} arrow>
-                        <button
-                            type="button"
-                            aria-label={natpis}
-                            onClick={klik}
-                            className={`${uMeniju ? 'hidden md:flex' : 'flex'} ${boja} h-11 w-11 cursor-pointer items-center justify-center rounded-t-polje text-white transition-[filter] hover:brightness-115`}
-                        >
-                            <Ikonica size={20} aria-hidden="true"/>
-                        </button>
-                    </Tooltip>
-                ))}
-                {stavkeMenija.length > 0 && <BurgerMenu stavke={stavkeMenija}/>}
+            <div className="ml-auto flex items-end self-end">
+                <BurgerMenu stavke={radnje}/>
             </div>
 
             <Dialog naslov={'Objavi materijal'} prikaziDialog={prikaziDialogDodavanja} podesiPrikaziDialog={podesiPrikazDialogaDodavanja} sadrzaj={<ObjavaMaterijala podesiPrikazDialoga={podesiPrikazDialogaDodavanja}/>}/>

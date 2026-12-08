@@ -21,4 +21,9 @@ yarn-error.log
 /.nova
 /.vscode
 /.zed
-package-lock.json
+
+# Interne beleške (plan i brief redizajna), ostaju samo lokalno
+/docs/
+
+# Lokalna podešavanja Claude Code-a
+/.claude/

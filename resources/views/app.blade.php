@@ -4,7 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>PMF-Arhiv</title>
-    <link rel="icon" href="{{ asset('images/android-chrome-512x512.png') }}" type="image/svg+xml">
+    <link rel="icon" href="{{ asset('images/ikonica.svg') }}" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="{{ asset('images/ikonica-180.png') }}">
     <script>
         (function () {
             var tema;

@@ -15,7 +15,7 @@ class KontrolerAdminKorisnikaTest extends TestCase
     {
         $admin = Korisnik::factory()->admin()->create();
         $meta  = Korisnik::factory()->gost()->create();
-        $ulogaId = TipUlogeKorisnika::firstOrCreate(['naziv' => 'Predstavnik parlamenta'])->id;
+        $ulogaId = TipUlogeKorisnika::firstOrCreate(['naziv' => 'Menadžer'])->id;
 
         $this->actingAs($admin)
             ->patchJson("/admin/korisnici/{$meta->korisnik_id}/uloga", ['tip_uloge_korisnika_id' => $ulogaId])
