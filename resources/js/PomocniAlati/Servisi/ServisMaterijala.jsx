@@ -10,7 +10,8 @@ export default class ServisMaterijala {
                 params:  filteri 
             });
             if(odgovor.data.data.length === 0){
-                prikaziToastNotifikaciju('Trenutno nema materijala za aktivne filtere', TipToastNotifikacije.Info);
+                // Isti toastId: dva zahteva zaredom (npr. React StrictMode u razvoju) daju jednu poruku.
+                prikaziToastNotifikaciju('Trenutno nema materijala za aktivne filtere', TipToastNotifikacije.Info, { toastId: 'nema-materijala' });
                 return false
             }
             else{

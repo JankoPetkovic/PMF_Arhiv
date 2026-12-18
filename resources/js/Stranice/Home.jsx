@@ -5,8 +5,9 @@ import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { koristiGlobalniKontekst } from "../Konteksti";
 import PrikazMaterijala from "../Komponente/PrikazMaterijala";
 import { usePage } from '@inertiajs/react';
+import { KarticaRoka } from "../Komponente/IspitniRok";
 
-export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoiStudija, dostupniTipoviMaterijala, dostupniMaterijali}){
+export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoiStudija, dostupniTipoviMaterijala, dostupniMaterijali, ispitniRok}){
   const {podesiPodatke} = koristiGlobalniKontekst();
   const { ulogovanKorisnik } = usePage().props;
   const [tekstMaterijala, podesiTekstMaterijal] = useState('Najnoviji materijali: ')
@@ -37,7 +38,17 @@ export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoi
     <div className="relative z-10">
       <Navbar smerovi={smerovi} />
       <main className="mx-auto flex max-w-[1640px] flex-col gap-5 px-3 pt-4 pb-16 sm:gap-8 sm:px-6 sm:pt-7">
-        <PrikazMaterijala materijali={dostupniMaterijali.data} tekst={tekstMaterijala} />
+        {/* Na telefonu je kartica roka iznad materijala, na širem ekranu desno. */}
+        <div className="flex flex-col gap-5 sm:gap-8 lg:flex-row lg:items-start">
+          <div className="min-w-0 flex-1">
+            <PrikazMaterijala materijali={dostupniMaterijali.data} tekst={tekstMaterijala} />
+          </div>
+          {ispitniRok && (
+            <aside className="order-first lg:order-none lg:sticky lg:top-4 lg:w-80 lg:shrink-0">
+              <KarticaRoka rok={ispitniRok} />
+            </aside>
+          )}
+        </div>
       </main>
     </div>
   </div>

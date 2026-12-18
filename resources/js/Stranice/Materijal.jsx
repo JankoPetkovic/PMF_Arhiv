@@ -7,6 +7,7 @@ import { generisiSkolskeGodine } from '../PomocniAlati/SkolskeGodine';
 import ServisPodtipovaMaterijala from '../PomocniAlati/Servisi/ServisPodtipovaMaterijala';
 import PrikazMaterijala from '../Komponente/PrikazMaterijala';
 import Komentari from '../Komponente/Komentari';
+import { IspitiSmera } from '../Komponente/IspitniRok';
 import PretragaMaterijala from '../Komponente/Alati/PretragaMaterijala';
 import { koristiGlobalniKontekst } from '../Konteksti';
 import { pretplatiSeNaPromenuMaterijala } from '../PomocniAlati/dogadjajiMaterijala';
@@ -16,6 +17,7 @@ import { FaTimes, FaFileArchive } from "react-icons/fa";
 import { prikaziToastNotifikaciju } from '../PomocniAlati/ToastNotifikacijaServis';
 import TipToastNotifikacije from '../PomocniAlati/TipToastNotifikacije';
 import { izgledDepartmana } from '../PomocniAlati/izgledDepartmana';
+import skracenicaNivoaStudija from '../PomocniAlati/skracenicaNivoaStudija';
 
 // Sentinel opcija za "Svi predmeti" – koristi se u pretraživom selectu predmeta.
 const SVI_PREDMETI = { predmet_id: 0, naziv: 'Svi predmeti' };
@@ -28,7 +30,7 @@ export default function Materijal(props) {
     return <SadrzajSmera key={url} {...props}/>;
 }
 
-function SadrzajSmera({predmeti, smer, tipoviMaterijala}) {
+function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
 
     const { podesiPodatke } = koristiGlobalniKontekst();
 
@@ -211,11 +213,6 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala}) {
         return pretplatiSeNaPromenuMaterijala(() => preuzmiMaterijale());
     }, [izabraneInformacije]);
 
-    // Osveži listu kad se materijal doda/izmeni/obriše bilo gde u aplikaciji.
-    useEffect(() => {
-        return pretplatiSeNaPromenuMaterijala(() => preuzmiMaterijale());
-    }, [izabraneInformacije]);
-
     // Opcije za pretraživi select predmeta (uvek sa "Svi predmeti" na vrhu).
     const opcijePredmeta = useMemo(() => {
         const lista = Array.isArray(dostupneInformacije.dostupniPredmeti)
@@ -266,6 +263,18 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala}) {
         const predmetId = vrednost && vrednost.predmet_id ? vrednost.predmet_id : 0;
         azurirajPoljeIzabraneInformacije('izabranPredmet', predmetId);
         azurirajPoljeIzabraneInformacije('izabranaStranica', 0);
+    };
+
+    // Klik na predmet u spisku ispita. Filter godine se skida ako bi sakrio taj predmet.
+    const izaberiPredmetIspita = (predmetId) => {
+        const predmet = predmeti.find(p => p.predmet_id === predmetId);
+        podesiIzabraneInformacije(prosli => ({
+            ...prosli,
+            izabranaGodina: prosli.izabranaGodina && prosli.izabranaGodina.vrednost !== predmet?.godina ? '' : prosli.izabranaGodina,
+            izabranPredmet: predmetId,
+            izabranaStranica: 0,
+        }));
+        window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     // Eksport SVIH materijala (po trenutnim filterima) kao ZIP — preuzima se preko browsera.
@@ -448,7 +457,8 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala}) {
                         </div>
                     </div>
 
-                    {/* Komentari o predmetu postoje samo kad je predmet izabran. */}
+                    {/* Desno: ispiti u sledećem roku (izabrani predmet ili svi predmeti smera) i komentari o predmetu.
+                        Na telefonu su ispiti iznad materijala, a komentari ispod. */}
                     <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-start">
                     <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-5">
                     {ucitavanje ? (
@@ -493,14 +503,26 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala}) {
                         </>
                     )}
                     </div>
-                    {izabranPredmetObjekat !== SVI_PREDMETI && (
-                        <aside className="min-w-0 lg:w-85 lg:shrink-0">
-                            <Komentari
-                                key={izabraneInformacije.izabranPredmet}
-                                predmetId={izabraneInformacije.izabranPredmet}
-                                naslov="Komentari o predmetu"
-                                ivica={izgled.ivica}
-                            />
+                    {(ispitniRok || izabranPredmetObjekat !== SVI_PREDMETI) && (
+                        <aside className="contents min-w-0 lg:flex lg:w-85 lg:shrink-0 lg:flex-col lg:gap-5">
+                            {ispitniRok && (
+                                <IspitiSmera
+                                    klase="order-first lg:order-none"
+                                    podaci={ispitniRok}
+                                    nazivSmera={`${smer.naziv_smera} (${skracenicaNivoaStudija(smer.nivo_studija)})`}
+                                    predmetId={izabranPredmetObjekat.predmet_id}
+                                    izaberiPredmet={izaberiPredmetIspita}
+                                    ivica={izgled.ivica}
+                                />
+                            )}
+                            {izabranPredmetObjekat !== SVI_PREDMETI && (
+                                <Komentari
+                                    key={izabraneInformacije.izabranPredmet}
+                                    predmetId={izabraneInformacije.izabranPredmet}
+                                    naslov="Komentari o predmetu"
+                                    ivica={izgled.ivica}
+                                />
+                            )}
                         </aside>
                     )}
                     </div>

@@ -47,6 +47,16 @@ return [
             'report' => false,
         ],
 
+        // PDF-ovi akademskih kalendara (admin ih postavlja na /admin/kalendar). Folder je u projektu,
+        // u public/, pa ih server daje direktno na /kalendari/... bez storage linka.
+        'kalendari' => [
+            'driver' => 'local',
+            'root' => public_path('kalendari'),
+            'visibility' => 'public',
+            'throw' => false,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

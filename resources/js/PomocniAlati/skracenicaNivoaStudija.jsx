@@ -1,15 +1,10 @@
-export default function skracenicaNivoaStudija(nivoStudija){
-    switch (nivoStudija){
-        case "Osnovne akademske studije":
-            return "OAS";
-            break;
-        case "Master akademske studije":
-            return "MAS";
-            break;
-        case "Doktorkse Akademske studije":
-            return "DAS";
-            break;
-        default:
-            return "Nivo Studija";
-    }
+// "Osnovne akademske studije" -> "OAS", "Master..." -> "MAS", "Doktorske..." -> "DAS"
+const SKRACENICE = {
+    'osnovne akademske studije': 'OAS',
+    'master akademske studije': 'MAS',
+    'doktorske akademske studije': 'DAS',
+};
+
+export default function skracenicaNivoaStudija(nivoStudija) {
+    return SKRACENICE[String(nivoStudija ?? '').trim().toLowerCase()] ?? 'Nivo studija';
 }

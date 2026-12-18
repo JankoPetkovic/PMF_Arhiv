@@ -13,10 +13,11 @@ use App\Models\Departman;
 use App\Models\NivoStudija;
 use App\Models\TipMaterijala;
 use App\Models\Materijal;
+use App\Services\IspitniRok;
 
 class KontrolerPocetneStranice extends Controller
 {
-    public function index()
+    public function index(IspitniRok $ispitniRok)
     {
         $podaci = Departman::zaZaglavlje();
 
@@ -42,6 +43,7 @@ class KontrolerPocetneStranice extends Controller
             'dostupniNivoiStudija' => $nivoiStudija,
             'dostupniTipoviMaterijala' => $tipoviMaterijala,
             'dostupniMaterijali' => $materijali,
+            'ispitniRok' => $ispitniRok->zaPocetnu(),
         ]);
     }
 

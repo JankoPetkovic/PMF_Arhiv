@@ -21,6 +21,7 @@ use App\Http\Controllers\KontrolerDriveImporta;
 use App\Http\Controllers\KontrolerKomentara;
 use App\Http\Controllers\KontrolerDonacija;
 use App\Http\Controllers\KontrolerAnalitike;
+use App\Http\Controllers\KontrolerKalendara;
 
 //Kontroler pocetne stranice
 Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
@@ -60,6 +61,11 @@ Route::delete('/podrzi/uplate/{id}', [KontrolerDonacija::class, 'obrisiUplatu'])
 
 // Analitika sajta: samo admin (stavka u meniju), svima ostalima 404.
 Route::get('/analitika', [KontrolerAnalitike::class, 'index'])->name('analitika');
+
+// Akademski kalendar (PDF i datumi ispitnih rokova): samo admin, svima ostalima 404.
+Route::get('/admin/kalendar', [KontrolerKalendara::class, 'index'])->name('admin.kalendar');
+Route::post('/admin/kalendar', [KontrolerKalendara::class, 'sacuvaj']);
+Route::delete('/admin/kalendar/{godina}', [KontrolerKalendara::class, 'obrisi'])->where('godina', '[0-9]+');
 
 //Kontroler Korisnika
 Route::get('korisnik/registracija', [KontrolerKorisnika::class, 'create'])->name('korisnik.create');

@@ -100,7 +100,8 @@ class Smer extends Model
         $podaci = [
             'smer' => $smer,
             'predmeti' => $siroviSmer['predmeti'],
-            'tipoviMaterijala' => $tipoviMaterijala
+            'tipoviMaterijala' => $tipoviMaterijala,
+            'ispitniRok' => app(\App\Services\IspitniRok::class)->zaSmer($siroviSmer),
         ];
 
         return $podaci;

@@ -7,7 +7,7 @@ import { FaRegUserCircle } from "react-icons/fa";
 import { MdLogout, MdContrast } from "react-icons/md";
 import Dialog from "../Dialog";
 import ObjavaMaterijala from "../../Stranice/ObjavaMaterijala";
-import { FaUpload, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar } from "react-icons/fa";
+import { FaUpload, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar, FaCalendarAlt } from "react-icons/fa";
 import { BiSupport } from "react-icons/bi";
 import VerifikacijaDialog from "../VerifikacijaDialog"
 import PrijaviProblem from "./PrijaviProblem";
@@ -104,6 +104,12 @@ export default function Navbar({ smerovi })
             Ikonica: FaChartBar,
             boja: 'bg-akcija-analitika',
             klik: () => router.visit('/analitika'),
+        },
+        jeAdmin && {
+            natpis: 'Akademski kalendar',
+            Ikonica: FaCalendarAlt,
+            boja: 'bg-akcija-analitika',
+            klik: () => router.visit('/admin/kalendar'),
         },
         donacijeUkljucene && {
             natpis: 'Podrži arhiv',
