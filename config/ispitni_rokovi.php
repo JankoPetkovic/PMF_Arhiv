@@ -28,8 +28,12 @@ return [
     'podsetnik_ponovo' => 7,
 
     // Mejl adminima kad preuzimanje rasporeda ne uspe: tek posle ovoliko neuspelih preuzimanja zaredom
-    // (preuzimanje je na 6 sati, pa 2 = problem traje bar 6 sati), najviše jednom dnevno.
+    // (jedno preuzimanje = jedan prolaz kroz sve programe, na 6 sati, pa 2 = problem traje bar 6 sati), najviše jednom dnevno.
     'prijava_posle' => 2,
+    // Cron preko URL-a (PeriodicniZadaci) osvežava program kad je stariji od ovoliko sati,
+    // a program čije preuzimanje nije uspelo pokušava ponovo posle ovoliko minuta.
+    'osvezi_sati' => 6,
+    'ponovi_minuta' => 30,
     // Nijedan ispit na sajtu je sumnjiv tek kad do početka roka ostane ovoliko dana ili manje.
     'bez_ispita_dana' => 5,
 

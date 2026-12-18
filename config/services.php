@@ -28,6 +28,12 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    // Tajni ključ za cron preko URL-a: /cron/{kljuc} (vidi App\Services\PeriodicniZadaci).
+    // Bez ključa adresa ne radi.
+    'cron' => [
+        'kljuc' => env('CRON_KLJUC'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

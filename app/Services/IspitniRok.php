@@ -109,43 +109,97 @@ class IspitniRok
     }
 
     /**
-     * Preuzme sa sajta PMF-a raspored aktuelnog roka za sve programe i sačuva ga.
-     * Stranica koja ne može da se učita zadržava ranije preuzete podatke.
+     * Preuzme sa sajta PMF-a raspored aktuelnog roka i sačuva ga. Stranica koja ne može da se učita zadržava
+     * ranije preuzete ispite i pamti grešku.
      *
-     * @return array{stranica: int, ispita: int, greske: list<string>, programa: int, rok: ?array}
+     * Bez $sekundi preuzima sve programe odjednom (komanda, 5-10 minuta). Sa $sekundi preuzima samo zastarele
+     * programe (starije od `osvezi_sati`, ili neuspele pre više od `ponovi_minuta`) dok ne potroši to vreme:
+     * cron preko URL-a se tako u nekoliko poziva provuče kroz sve programe, a nijedan poziv ne traje dugo.
+     *
+     * @return array{stranica: int, ispita: int, greske: list<string>, programa: int, rok: ?array, obradjeno: int, zavrsen: bool}
      */
-    public static function osvezi(?string $danas = null): array
+    public static function osvezi(?string $danas = null, ?int $sekundi = null): array
     {
         $podesavanja = config('ispitni_rokovi');
-        $stari = self::procitajFajl();
         $rok = self::aktuelni($danas);
-
-        $rasporedi = [];
-        $stat = ['stranica' => 0, 'ispita' => 0, 'greske' => [], 'programa' => $rok ? count($podesavanja['programi']) : 0, 'rok' => $rok];
-        foreach ($rok ? $podesavanja['programi'] : [] as $smerId => [$idsm, $idm]) {
-            $kljuc = $rok['kljuc'];
-            $izvor = RasporedIspita::adresa($idsm, $idm, $rok['idir'], $rok['godina']);
-            try {
-                $ispiti = RasporedIspita::parsiraj(RasporedIspita::preuzmi($izvor));
-            } catch (\Throwable $e) {
-                $stat['greske'][] = $e->getMessage();
-                if (isset($stari['rasporedi'][$kljuc][$smerId])) {
-                    $rasporedi[$kljuc][$smerId] = $stari['rasporedi'][$kljuc][$smerId];
-                }
-                continue;
-            }
-            $rasporedi[$kljuc][$smerId] = ['izvor' => $izvor, 'ispiti' => $ispiti];
-            $stat['stranica']++;
-            $stat['ispita'] += count($ispiti);
-            usleep(200_000); // da ne opterećujemo sajt fakulteta
+        $programi = $rok ? $podesavanja['programi'] : [];
+        $stari = self::procitajFajl();
+        $kljuc = $rok['kljuc'] ?? null;
+        // Rasporedi ranijih rokova se više ne prikazuju, pa se ne čuvaju.
+        $rasporedi = $kljuc ? [$kljuc => $stari['rasporedi'][$kljuc] ?? []] : [];
+        // Fajl iz vremena pre beleženja po programu: svaki program dobija vreme celog fajla. Mora se upisati
+        // uz program, jer se `provereno` menja pri svakom čuvanju.
+        foreach ($kljuc ? $rasporedi[$kljuc] : [] as $smerId => $unos) {
+            $rasporedi[$kljuc][$smerId]['pokusano'] ??= $stari['provereno'] ?? null;
         }
 
-        Storage::disk('local')->put($podesavanja['fajl'], json_encode([
+        $zastareo = function (?array $unos) use ($podesavanja, $sekundi): bool {
+            if ($sekundi === null) {
+                return true;
+            }
+            $pokusano = $unos['pokusano'] ?? null;
+            if (!$pokusano) {
+                return true;
+            }
+            $granica = !empty($unos['greska'])
+                ? now()->subMinutes($podesavanja['ponovi_minuta'])
+                : now()->subHours($podesavanja['osvezi_sati']);
+            return Carbon::parse($pokusano)->lte($granica);
+        };
+
+        $redosled = array_keys(array_filter($programi, fn ($_, $smerId) => $zastareo($rasporedi[$kljuc][$smerId] ?? null), ARRAY_FILTER_USE_BOTH));
+        usort($redosled, fn ($a, $b) => ($rasporedi[$kljuc][$a]['pokusano'] ?? '') <=> ($rasporedi[$kljuc][$b]['pokusano'] ?? ''));
+
+        $pocetak = now();
+        $obradjeno = 0;
+        foreach ($redosled as $smerId) {
+            if ($sekundi !== null && $obradjeno > 0 && $pocetak->diffInSeconds(now()) >= $sekundi) {
+                break;
+            }
+            [$idsm, $idm] = $programi[$smerId];
+            $izvor = RasporedIspita::adresa($idsm, $idm, $rok['idir'], $rok['godina']);
+            $sada = now()->toIso8601String();
+            try {
+                // U delovima (web zahtev) bez dugog čekanja i ponavljanja: neuspeli program dolazi ponovo na red.
+                $html = $sekundi === null ? RasporedIspita::preuzmi($izvor) : RasporedIspita::preuzmi($izvor, 25, 1);
+                $rasporedi[$kljuc][$smerId] = ['izvor' => $izvor, 'ispiti' => RasporedIspita::parsiraj($html), 'pokusano' => $sada, 'greska' => null];
+            } catch (\Throwable $e) {
+                $rasporedi[$kljuc][$smerId] = [
+                    'izvor' => $rasporedi[$kljuc][$smerId]['izvor'] ?? $izvor,
+                    'ispiti' => $rasporedi[$kljuc][$smerId]['ispiti'] ?? [],
+                    'pokusano' => $sada,
+                    'greska' => $e->getMessage(),
+                ];
+            }
+            $obradjeno++;
+            // Posle svakog programa, da prekinut zahtev ne izgubi ono što je već preuzeto.
+            self::sacuvaj($rasporedi);
+            usleep(200_000); // da ne opterećujemo sajt fakulteta
+        }
+        if (!$obradjeno) {
+            self::sacuvaj($rasporedi);
+        }
+
+        $stanje = $kljuc ? array_intersect_key($rasporedi[$kljuc], $programi) : [];
+        $greske = array_values(array_filter(array_column($stanje, 'greska')));
+        return [
+            'stranica' => count($stanje) - count($greske),
+            'ispita' => array_sum(array_map(fn ($u) => count($u['ispiti']), $stanje)),
+            'greske' => $greske,
+            'programa' => count($programi),
+            'rok' => $rok,
+            'obradjeno' => $obradjeno,
+            'zavrsen' => !array_filter($programi, fn ($_, $smerId) => $zastareo($rasporedi[$kljuc][$smerId] ?? null), ARRAY_FILTER_USE_BOTH)
+                || $sekundi === null,
+        ];
+    }
+
+    private static function sacuvaj(array $rasporedi): void
+    {
+        Storage::disk('local')->put(config('ispitni_rokovi.fajl'), json_encode([
             'provereno' => now()->toIso8601String(),
             'rasporedi' => $rasporedi,
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-
-        return $stat;
     }
 
     /**

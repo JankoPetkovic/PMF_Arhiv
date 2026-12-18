@@ -11,22 +11,30 @@ use RuntimeException;
  */
 final class RasporedIspita
 {
+    /** Samo za testove: umesto sajta fakulteta, fn (string $url): string (ili baci izuzetak). */
+    public static ?\Closure $zamena = null;
+
     /** $godina je početna godina školske godine (idsg na sajtu). */
     public static function adresa(int $idsm, int $idm, int $idir, int $godina): string
     {
         return sprintf(config('ispitni_rokovi.url'), $idsm, $idm, $idir, $godina);
     }
 
-    /** Sajt fakulteta zna da odgovara i 20-25 s, pa je čekanje dugo i ima jedan ponovni pokušaj. */
-    public static function preuzmi(string $url): string
+    /** Sajt fakulteta zna da odgovara i 20-25 s, pa je čekanje dugo i podrazumevano ima ponovni pokušaj. */
+    public static function preuzmi(string $url, int $timeout = 60, int $pokusaja = 2): string
     {
-        $ctx = stream_context_create(['http' => ['timeout' => 60, 'header' => "User-Agent: Mozilla/5.0\r\n"]]);
-        for ($pokusaj = 1; $pokusaj <= 2; $pokusaj++) {
+        if (self::$zamena) {
+            return (self::$zamena)($url);
+        }
+        $ctx = stream_context_create(['http' => ['timeout' => $timeout, 'header' => "User-Agent: Mozilla/5.0\r\n"]]);
+        for ($pokusaj = 1; $pokusaj <= $pokusaja; $pokusaj++) {
             $html = @file_get_contents($url, false, $ctx);
             if ($html !== false) {
                 return $html;
             }
-            sleep(5);
+            if ($pokusaj < $pokusaja) {
+                sleep(5);
+            }
         }
         throw new RuntimeException("Ne mogu da učitam $url");
     }

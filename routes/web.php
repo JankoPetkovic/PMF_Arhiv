@@ -26,6 +26,19 @@ use App\Http\Controllers\KontrolerKalendara;
 //Kontroler pocetne stranice
 Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
 
+// Cron sa hosting panela (na 5 minuta); bez sesije, kolačića i beleženja posete.
+Route::get('/cron/{kljuc}', [\App\Http\Controllers\KontrolerCrona::class, 'pokreni'])
+    ->middleware('throttle:20,1')
+    ->withoutMiddleware([
+        \App\Http\Middleware\ZabeleziPosetu::class,
+        \App\Http\Middleware\HandleInertiaRequests::class,
+        \Illuminate\Session\Middleware\StartSession::class,
+        \Illuminate\View\Middleware\ShareErrorsFromSession::class,
+        \Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse::class,
+        \Illuminate\Cookie\Middleware\EncryptCookies::class,
+        \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+    ]);
+
 // Kratak link za deljenje materijala (npr. /m/123/matematika-1)
 Route::get('/m/{id}/{slug?}', [KontrolerMaterijala::class, 'deli'])
     ->where('id', '[0-9]+')
