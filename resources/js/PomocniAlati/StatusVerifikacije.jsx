@@ -1,7 +1,7 @@
 import React from "react";
 import { MdVerified } from "react-icons/md";
 
-export default function StatusVerifikacije({ statusVerifikacije, produziVerifikaciju }) {
+export default function StatusVerifikacije({ statusVerifikacije, produziVerifikaciju, saljeKod, cekaKod }) {
     const opis = statusVerifikacije?.statusVerifikacije;
 
     const prikaz = (bojaIvice, bojaTeksta, tekst, tekstDugmeta) => (
@@ -10,13 +10,16 @@ export default function StatusVerifikacije({ statusVerifikacije, produziVerifika
                 <MdVerified size={28} aria-hidden="true" className="shrink-0" />
                 {tekst}
             </div>
-            <button
-                type="button"
-                className="min-h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold"
-                onClick={produziVerifikaciju}
-            >
-                {tekstDugmeta}
-            </button>
+            {!cekaKod && (
+                <button
+                    type="button"
+                    className="min-h-11 cursor-pointer rounded-dugme border-2 border-tekst px-4 text-sitno font-bold disabled:cursor-not-allowed disabled:opacity-60"
+                    onClick={produziVerifikaciju}
+                    disabled={saljeKod}
+                >
+                    {saljeKod ? 'Slanje...' : tekstDugmeta}
+                </button>
+            )}
         </div>
     );
 

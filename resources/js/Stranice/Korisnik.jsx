@@ -97,7 +97,8 @@ export default function Korisnik(podaci){
 
     const [resetEmailPoslat, podesiResetEmailPoslat] = useState(false);
     const [ucitavanjeReseta, podesiUcitavanjeReseta] = useState(false);
-    const [cekaKodVerifikacije, podesiCekaKodVerifikacije] = useState(false);
+    const [cekaKodVerifikacije, podesiCekaKodVerifikacije] = useState(podaci.cekaKodVerifikacije);
+    const [saljeKodVerifikacije, podesiSaljeKodVerifikacije] = useState(false);
     // Na telefonu su materijali jedna od pregrada; neverifikovanom se prvo prikaže nalog.
     const [pregrada, podesiPregradu] = useState(
         korisnik.status_verifikacije?.verifikovan ? 'materijali' : 'nalog'
@@ -189,8 +190,13 @@ export default function Korisnik(podaci){
     };
 
     const produziVerifikaciju = async () => {
-        if (await ServisKorisnika.verifikujKorisnika(korisnik.korisnicki_email)) {
-            podesiCekaKodVerifikacije(true);
+        podesiSaljeKodVerifikacije(true);
+        try {
+            if (await ServisKorisnika.verifikujKorisnika(korisnik.korisnicki_email)) {
+                podesiCekaKodVerifikacije(true);
+            }
+        } finally {
+            podesiSaljeKodVerifikacije(false);
         }
     }
 
@@ -307,7 +313,7 @@ export default function Korisnik(podaci){
                             </div>
 
                             <dl className="grid grid-cols-3 gap-2 border-y border-linija py-2.5">
-                                {[['Ime', korisnik.ime], ['Prezime', korisnik.prezime], ['Broj indeksa', korisnik.broj_indeksa]].map(([natpis, vrednost]) => (
+                                {[['Ime', korisnik.ime], ['Prezime', korisnik.prezime], ['Broj indeksa', korisnik.broj_indeksa || '—']].map(([natpis, vrednost]) => (
                                     <div key={natpis} className="min-w-0">
                                         <dt className="text-sitno text-tekst-2">{natpis}</dt>
                                         <dd className="font-bold break-words">{vrednost}</dd>
@@ -315,7 +321,12 @@ export default function Korisnik(podaci){
                                 ))}
                             </dl>
 
-                            <StatusVerifikacije statusVerifikacije={korisnik.status_verifikacije} produziVerifikaciju={produziVerifikaciju}/>
+                            <StatusVerifikacije
+                                statusVerifikacije={korisnik.status_verifikacije}
+                                produziVerifikaciju={produziVerifikaciju}
+                                saljeKod={saljeKodVerifikacije}
+                                cekaKod={cekaKodVerifikacije}
+                            />
 
                             {/* Otvoren zahtev se vidi i kada polje za kod nije otvoreno. */}
                             {svojProfil && !cekaKodVerifikacije && korisnik.rucna_verifikacija_zatrazena && !korisnik.status_verifikacije?.verifikovan && (

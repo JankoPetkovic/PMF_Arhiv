@@ -25,6 +25,7 @@ export default function PromenaSifreKodom({ email, naPonovnoSlanje, naZavrsetak 
   const [sifraPotvrda, podesiSifruPotvrdu] = useState("");
   const [greska, podesiGresku] = useState("");
   const [ucitava, podesiUcitava] = useState(false);
+  const [salje, podesiSalje] = useState(false);
 
   const potvrdiKod = async (unetiKod = kod) => {
     if (unetiKod.length !== 6 || ucitava) return;
@@ -71,7 +72,14 @@ export default function PromenaSifreKodom({ email, naPonovnoSlanje, naZavrsetak 
   const ponoviSlanje = async () => {
     podesiGresku("");
     podesiKod("");
-    await naPonovnoSlanje?.();
+    podesiSalje(true);
+    try {
+      await naPonovnoSlanje?.();
+    } catch (_) {
+      // Servis je vec prikazao gresku.
+    } finally {
+      podesiSalje(false);
+    }
   };
 
   if (korak === KORAK.GOTOVO) {
@@ -137,8 +145,8 @@ export default function PromenaSifreKodom({ email, naPonovnoSlanje, naZavrsetak 
         {ucitava ? "Provera..." : "Potvrdi kod"}
       </button>
 
-      <button type="button" className={`${TEKST_DUGME} self-start`} onClick={ponoviSlanje} disabled={ucitava}>
-        Pošalji novi kod
+      <button type="button" className={`${TEKST_DUGME} self-start`} onClick={ponoviSlanje} disabled={ucitava || salje}>
+        {salje ? "Slanje..." : "Pošalji novi kod"}
       </button>
     </div>
   );

@@ -78,7 +78,8 @@ class Korisnik extends Authenticatable
         $korisnik = self::create([
             'ime' => $podaci['ime'],
             'prezime' => $podaci['prezime'],
-            'broj_indeksa' => $podaci['broj_indeksa'],
+            // Ne trazi se pri registraciji, a kolona ne prima null.
+            'broj_indeksa' => '',
             'email' => $podaci['email'],
             'datum_verifikacije' => null,
             'sifra' => Hash::make($podaci['sifra']),
@@ -92,8 +93,6 @@ class Korisnik extends Authenticatable
         if (!empty($podaci['predmeti'])) {
             $korisnik->predmeti()->sync($podaci['predmeti']); 
         }
-
-        $korisnik->posaljiVerifikaciju();
 
         return $korisnik;
     }
@@ -177,11 +176,17 @@ class Korisnik extends Authenticatable
 
 
     /**
-     * Salje sestocifreni kod umesto potpisanog linka. Vraca false ako mejl
-     * nije uspeo da ode, da pozivalac moze da obavesti korisnika.
+     * Salje sestocifreni kod umesto potpisanog linka. Vraca true ako je poslat,
+     * false ako mejl nije uspeo da ode, a null ako je kod za tu adresu vec
+     * poslat u poslednjem minutu.
      */
-    public function posaljiVerifikaciju(): bool
+    public function posaljiVerifikaciju(): ?bool
     {
+        $pauza = KodZaPotvrdu::PAUZA_SEKUNDI;
+        if (!Cache::add($this->kljucPauzeKoda(), Carbon::now()->addSeconds($pauza)->timestamp, $pauza)) {
+            return null;
+        }
+
         $kod = KodZaPotvrdu::generisi();
 
         DB::table('verifikacioni_kodovi')->updateOrInsert(
@@ -204,8 +209,29 @@ class Korisnik extends Authenticatable
                 'greska' => $e->getMessage(),
             ]);
 
+            // Kod koji nije otisao ne vazi, a novi sme odmah da se zatrazi.
+            DB::table('verifikacioni_kodovi')->where('email', $this->email)->delete();
+            Cache::forget($this->kljucPauzeKoda());
+
             return false;
         }
+    }
+
+    private function kljucPauzeKoda(): string
+    {
+        return 'verifikacija-pauza:' . \Illuminate\Support\Str::lower($this->email);
+    }
+
+    public function sekundiDoNovogKoda(): int
+    {
+        return max(1, (int) Cache::get($this->kljucPauzeKoda()) - Carbon::now()->timestamp);
+    }
+
+    public function imaVazeciKod(): bool
+    {
+        return DB::table('verifikacioni_kodovi')->where('email', $this->email)
+            ->where('created_at', '>', Carbon::now()->subMinutes(KodZaPotvrdu::TRAJANJE_MINUTA))
+            ->exists();
     }
 
     /**

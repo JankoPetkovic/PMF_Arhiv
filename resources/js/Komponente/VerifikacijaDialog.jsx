@@ -15,6 +15,7 @@ export default function VerifikacijaDialog({podesiPrikazDialoga}) {
     });
     const [ucitavaSe, podesiUcitaveSe] = useState(false);
     const [cekaKod, podesiCekaKod] = useState(false);
+    const [saljeKod, podesiSaljeKod] = useState(false);
     const zaustaviPrviRender = useRef(false);
 
     useEffect(()=>{
@@ -50,18 +51,24 @@ export default function VerifikacijaDialog({podesiPrikazDialoga}) {
     }, [unetaMailAdresa])
 
     const posaljiKod = async () => {
-        if (await ServisKorisnika.verifikujKorisnika(unetaMailAdresa)) {
-            podesiCekaKod(true);
+        podesiSaljeKod(true);
+        try {
+            if (await ServisKorisnika.verifikujKorisnika(unetaMailAdresa)) {
+                podesiCekaKod(true);
+            }
+        } finally {
+            podesiSaljeKod(false);
         }
     }
 
     const dugmeVerifikacije = (tekst) => (
         <button
             type="button"
-            className="min-h-11 cursor-pointer rounded-dugme bg-akcija-objavi px-5 font-bold text-white hover:brightness-110"
+            className="min-h-11 cursor-pointer rounded-dugme bg-akcija-objavi px-5 font-bold text-white hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60"
             onClick={posaljiKod}
+            disabled={saljeKod}
         >
-            {tekst}
+            {saljeKod ? 'Slanje...' : tekst}
         </button>
     );
 
@@ -71,7 +78,7 @@ export default function VerifikacijaDialog({podesiPrikazDialoga}) {
                 <MdVerified size={30} aria-hidden="true" className="shrink-0" />
                 {tekst}
             </div>
-            {dugmeVerifikacije(tekstDugmeta)}
+            {!cekaKod && dugmeVerifikacije(tekstDugmeta)}
         </div>
     );
 

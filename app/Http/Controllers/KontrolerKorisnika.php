@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Support\Carbon;
@@ -51,7 +52,8 @@ class KontrolerKorisnika extends Controller
                 'prezime' => 'required|string|max:45',
                 'email' => 'required|email|max:45|unique:korisnik,email',
                 'sifra' => 'required|string|min:6|confirmed:sifra_potvrda',
-                'broj_indeksa' => 'required|string|max:45|unique:korisnik,broj_indeksa',
+                'smerovi' => 'required|array|min:1',
+                'smerovi.*' => 'integer|distinct|exists:smer,smer_id',
             ]);
 
             $korisnik = Korisnik::kreirajKorisnika($validacija);
@@ -87,6 +89,7 @@ class KontrolerKorisnika extends Controller
                     'korisnik' => $podaciKorisnika,
                     'dostupniSmerovi' => $dostupniSmerovi,
                     'dostupniPredmeti' => $dostupniPredmeti,
+                    'cekaKodVerifikacije' => $prijavljenKorisnik->korisnik_id == $id && $trazeniKorisnik->imaVazeciKod(),
                 ];
             return Inertia::render("Korisnik", $podaci);
         } 
@@ -203,8 +206,8 @@ class KontrolerKorisnika extends Controller
 
         $korisnickiMejl = $zahtev->input('mejl');
 
-        // Ogranicenje na 5 kodova na sat po mejlu i po IP adresi.
-        $kljucOgranicenja = 'verifikacija-kod:' . Str::lower($korisnickiMejl) . '|' . $zahtev->ip();
+        // Ogranicenje na 5 kodova na sat po mejlu, sa bilo koje IP adrese.
+        $kljucOgranicenja = 'verifikacija-kod:' . Str::lower($korisnickiMejl);
 
         if (RateLimiter::tooManyAttempts($kljucOgranicenja, 5)) {
             return response()->json([
@@ -212,8 +215,6 @@ class KontrolerKorisnika extends Controller
                     ceil(RateLimiter::availableIn($kljucOgranicenja) / 60) . ' minuta.',
             ], 429);
         }
-
-        RateLimiter::hit($kljucOgranicenja, 3600);
 
         $korisnik = Korisnik::where('email', $korisnickiMejl)->first();
 
@@ -223,11 +224,24 @@ class KontrolerKorisnika extends Controller
             $korisnik->save();
         }
 
-        if (!$korisnik->posaljiVerifikaciju()) {
+        $poslato = $korisnik->posaljiVerifikaciju();
+
+        // Kod je vec poslat u poslednjem minutu: ne trosi satno ogranicenje.
+        if ($poslato === null) {
+            $sekundi = $korisnik->sekundiDoNovogKoda();
+
+            return $korisnik->imaVazeciKod()
+                ? response()->json(['message' => "Kod je već poslat na mejl. Novi možete zatražiti za {$sekundi} s."], 200)
+                : response()->json(['message' => "Novi kod možete zatražiti za {$sekundi} s."], 429);
+        }
+
+        RateLimiter::hit($kljucOgranicenja, 3600);
+
+        if (!$poslato) {
             return response()->json(['message' => 'Greška pri slanju emaila.'], 500);
         }
 
-        return response()->json(['message' => 'Kod je poslat.'], 200);
+        return response()->json(['message' => 'Kod za verifikaciju je poslat na mejl.'], 200);
     }
 
     /**
@@ -447,15 +461,28 @@ class KontrolerKorisnika extends Controller
     {
         $zahtev->validate(['email' => 'required|email']);
 
-        // Ogranicenje na 5 zahteva na sat po mejlu i po IP adresi, da se
-        // tudje sanduce ne moze zatrpati kodovima.
-        $kljucOgranicenja = 'reset-kod:' . Str::lower($zahtev->email) . '|' . $zahtev->ip();
+        // Ogranicenje na 5 zahteva na sat po mejlu, sa bilo koje IP adrese, da se
+        // sanduce ne moze zatrpati kodovima.
+        $kljucOgranicenja = 'reset-kod:' . Str::lower($zahtev->email);
 
         if (RateLimiter::tooManyAttempts($kljucOgranicenja, 5)) {
             return response()->json([
                 'message' => 'Previše zahteva. Pokušajte ponovo za ' .
                     ceil(RateLimiter::availableIn($kljucOgranicenja) / 60) . ' minuta.',
             ], 429);
+        }
+
+        // Najvise jedan kod u minutu. Proverava se pre trazenja naloga, pa je
+        // odgovor isti i kada nalog ne postoji.
+        $kljucPauze = 'reset-pauza:' . Str::lower($zahtev->email);
+        $pauza = KodZaPotvrdu::PAUZA_SEKUNDI;
+
+        if (!Cache::add($kljucPauze, Carbon::now()->addSeconds($pauza)->timestamp, $pauza)) {
+            $sekundi = max(1, (int) Cache::get($kljucPauze) - Carbon::now()->timestamp);
+
+            return response()->json([
+                'message' => "Ako nalog postoji, kod je već poslat. Novi možete zatražiti za {$sekundi} s.",
+            ], 200);
         }
 
         RateLimiter::hit($kljucOgranicenja, 3600);
@@ -488,6 +515,10 @@ class KontrolerKorisnika extends Controller
                 'email' => $zahtev->email,
                 'greska' => $e->getMessage(),
             ]);
+
+            // Kod koji nije otisao ne vazi, a novi sme odmah da se zatrazi.
+            DB::table('password_reset_tokens')->where('email', $zahtev->email)->delete();
+            Cache::forget($kljucPauze);
 
             return response()->json(['message' => 'Greška pri slanju emaila.'], 500);
         }

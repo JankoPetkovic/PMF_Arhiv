@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import InputPoljeSaGreskom from "../Komponente/Alati/InputPoljeSaGreskom";
+import CustomSelect from "../Komponente/Alati/CustomSelect";
+import ServisSmerova from "../PomocniAlati/Servisi/ServisSmerova";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import { router } from "@inertiajs/react";
@@ -11,13 +13,20 @@ export default function Registracija({podesiPrikaziDialog}) {
     ime: "",
     prezime: "",
     email: "",
-    broj_indeksa: "",
+    smerovi: [],
     sifra: "",
     sifra_potvrda: "",
   });
 
+  const [dostupniSmerovi, podesiDostupneSmerove] = useState([]);
   const [greske, podesiGreske] = useState({});
   const [procesuiranje, podesiProcesuiranje] = useState(false);
+
+  useEffect(() => {
+    ServisSmerova.vratiSmerove({ kolonaSortiranja: 'nivo_studija_id' })
+      .then(podesiDostupneSmerove)
+      .catch(() => {}); // Servis je vec prikazao gresku.
+  }, []);
 
   const obradiRegistraciju = async (e) => {
     e.preventDefault();
@@ -45,18 +54,18 @@ export default function Registracija({podesiPrikaziDialog}) {
       const odgovor = await axios.post("/korisnik", {
         ime: podaci.ime,
         prezime: podaci.prezime,
-        broj_indeksa: podaci.broj_indeksa,
         email: podaci.email,
         sifra: podaci.sifra,
         sifra_potvrda: podaci.sifra_potvrda,
+        smerovi: podaci.smerovi.map((smer) => smer.smer_id),
       });
 
 
       podesiPodatke({
         ime: "",
         prezime: "",
-        broj_indeksa: "", 
         email: "",
+        smerovi: [],
         sifra: "",
         sifra_potvrda: "",
       });
@@ -95,13 +104,20 @@ export default function Registracija({podesiPrikaziDialog}) {
         />
       </div>
 
-      <InputPoljeSaGreskom
-        labela="Broj indeksa"
-        vrednost={podaci.broj_indeksa}
-        obradiPromenu={(e) => podesiPodatke({ ...podaci, broj_indeksa: e.target.value })}
-        greska={greske.broj_indeksa}
-        tipPolja="number"
-      />
+      <div className="flex flex-col gap-1.5">
+        <CustomSelect
+          klase="w-full"
+          labela="Smer"
+          viseOpcija={true}
+          brojIzabranihOpcija={3}
+          opcije={dostupniSmerovi}
+          vrednost={podaci.smerovi}
+          podesiSelektovaneOpcije={(smerovi) => podesiPodatke({ ...podaci, smerovi })}
+          imeOpcije="naziv_smera"
+          nazivPlus="nivo_studija"
+        />
+        {greske.smerovi && <p role="alert" className="text-sitno font-bold text-greska">Izaberite smer.</p>}
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <InputPoljeSaGreskom

@@ -158,7 +158,7 @@ export default function AdminKorisnici() {
                         pocetniZahtevi={zahteviVerifikacije}
                         idNaslova="zahtevi-verifikacije"
                         naslov="Zahtevi za ručnu verifikaciju"
-                        opis="Kod im nije stigao mejlom. Pre odobravanja proverite da li ime i broj indeksa odgovaraju studentskom mejlu."
+                        opis="Kod im nije stigao mejlom. Pre odobravanja proverite da li ime i prezime odgovaraju studentskom mejlu."
                         putanja={(id) => `/admin/korisnici/${id}/verifikacija`}
                         porukaOdobreno={(z) => `${z.ime} ${z.prezime} je verifikovan`}
                     />

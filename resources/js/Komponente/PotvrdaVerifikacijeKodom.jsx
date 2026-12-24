@@ -18,6 +18,7 @@ export default function PotvrdaVerifikacijeKodom({ email, naPonovnoSlanje, naUsp
   const [kod, podesiKod] = useState("");
   const [greska, podesiGresku] = useState("");
   const [ucitava, podesiUcitava] = useState(false);
+  const [salje, podesiSalje] = useState(false);
 
   const potvrdi = async (unetiKod = kod) => {
     if (unetiKod.length !== 6 || ucitava) return;
@@ -39,7 +40,12 @@ export default function PotvrdaVerifikacijeKodom({ email, naPonovnoSlanje, naUsp
   const ponoviSlanje = async () => {
     podesiGresku("");
     podesiKod("");
-    await naPonovnoSlanje?.();
+    podesiSalje(true);
+    try {
+      await naPonovnoSlanje?.();
+    } finally {
+      podesiSalje(false);
+    }
   };
 
   return (
@@ -69,8 +75,8 @@ export default function PotvrdaVerifikacijeKodom({ email, naPonovnoSlanje, naUsp
       >
         {ucitava ? "Provera..." : "Potvrdi kod"}
       </button>
-      <button type="button" onClick={ponoviSlanje} disabled={ucitava} className={`${TEKST_DUGME} self-start`}>
-        Pošalji novi kod
+      <button type="button" onClick={ponoviSlanje} disabled={ucitava || salje} className={`${TEKST_DUGME} self-start`}>
+        {salje ? "Slanje..." : "Pošalji novi kod"}
       </button>
 
       <RucnaVerifikacija email={email} />

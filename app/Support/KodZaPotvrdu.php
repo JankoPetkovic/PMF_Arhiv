@@ -17,6 +17,9 @@ final class KodZaPotvrdu
     /** Koliko pogresnih unosa se toleruse pre nego sto se kod ponisti. */
     public const MAKS_POKUSAJA = 5;
 
+    /** Koliko sekundi mora da prodje pre slanja novog koda na istu adresu. */
+    public const PAUZA_SEKUNDI = 60;
+
     /**
      * Nasumican sestocifreni kod, sa vodecim nulama ako zatreba.
      */

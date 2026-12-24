@@ -19,8 +19,8 @@ export default class ServisKorisnika {
 
     static async verifikujKorisnika(korisnickiMejl){
         try{
-            await axios.post('/posalji-verifikaciju', { mejl: korisnickiMejl });
-            prikaziToastNotifikaciju('Kod za verifikaciju je poslat na mejl', TipToastNotifikacije.Info);
+            const odgovor = await axios.post('/posalji-verifikaciju', { mejl: korisnickiMejl });
+            prikaziToastNotifikaciju(odgovor.data.message, TipToastNotifikacije.Info);
             return true;
         } catch (greska) {
             const poruka = greska.response?.status === 429
@@ -64,7 +64,7 @@ export default class ServisKorisnika {
     static async zatraziResetSifre(email) {
         try {
             const odgovor = await axios.post('/zatrazi-reset-sifre', { email }, { withCredentials: true });
-            prikaziToastNotifikaciju("Kod za promenu lozinke je poslat na mejl!", TipToastNotifikacije.Uspesno);
+            prikaziToastNotifikaciju(odgovor.data.message, TipToastNotifikacije.Uspesno);
             return odgovor.data;
         } catch (greska) {
             prikaziToastNotifikaciju(greska.response?.status === 429 ? greska.response.data.message : "Greška pri slanju emaila za promenu lozinke.", TipToastNotifikacije.Greska);

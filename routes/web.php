@@ -102,7 +102,8 @@ Route::resource('tipovi-materijala', KontrolerTipaMaterijala::class);
 
 //Kontroler Podtipova materijala
 Route::resource('podtipovi-materijala', KontrolerPodtipovaMaterijala::class);
-Route::resource('smerovi', KontrolerSmerova::class)->only(['show']);
+// Lista je javna jer se smer bira vec pri registraciji.
+Route::resource('smerovi', KontrolerSmerova::class)->only(['index', 'show']);
 Route::get('materijali/eksport', [KontrolerMaterijala::class, 'eksportujMaterijale'])->name('materijali.eksport');
 Route::post('materijali/{id}/ocena', [KontrolerMaterijala::class, 'oceni'])->middleware('auth');
 Route::resource('materijali', KontrolerMaterijala::class)->only(['index']);
@@ -141,7 +142,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     //Kontroler departmana
     Route::resource('departmani', KontrolerDepartmana::class)->only(['store']);
     //Kontroler Smerova
-    Route::resource('smerovi', KontrolerSmerova::class)->except(['show']);
+    Route::resource('smerovi', KontrolerSmerova::class)->except(['index', 'show']);
 
     //Kontroler Predmeta
     Route::resource('predmeti', KontrolerPredmeta::class)->only(['store']);

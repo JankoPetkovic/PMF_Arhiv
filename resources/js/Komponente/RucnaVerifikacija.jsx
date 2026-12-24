@@ -52,7 +52,7 @@ export default function RucnaVerifikacija({ email }) {
         <div className="flex flex-col items-start gap-2 border-t border-linija pt-3">
             <p className="text-sitno text-tekst-2">
                 Kod ne stiže ni posle nekoliko minuta? Zatražite ručnu verifikaciju, a administrator
-                će proveriti ime, prezime i broj indeksa sa Vašeg naloga.
+                će proveriti ime, prezime i mejl sa Vašeg naloga.
             </p>
             <button type="button" onClick={zatrazi} disabled={salje} className={IVICNO_DUGME}>
                 {salje ? "Slanje..." : "Zatraži ručnu verifikaciju"}
