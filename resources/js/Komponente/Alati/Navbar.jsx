@@ -7,7 +7,7 @@ import { FaRegUserCircle } from "react-icons/fa";
 import { MdLogout, MdContrast } from "react-icons/md";
 import Dialog from "../Dialog";
 import ObjavaMaterijala from "../../Stranice/ObjavaMaterijala";
-import { FaUpload, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar, FaCalendarAlt } from "react-icons/fa";
+import { FaUpload, FaInbox, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar, FaCalendarAlt } from "react-icons/fa";
 import { BiSupport } from "react-icons/bi";
 import VerifikacijaDialog from "../VerifikacijaDialog"
 import PrijaviProblem from "./PrijaviProblem";
@@ -17,6 +17,8 @@ import { router, usePage } from '@inertiajs/react';
 import Registracija from "../../Stranice/Registracija";
 import { prikaziToastNotifikaciju } from "../../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../../PomocniAlati/TipToastNotifikacije";
+import { koristiGlobalniKontekst } from "../../Konteksti";
+import { pretplatiSeNaSlanje } from "../../PomocniAlati/slanjeMaterijala";
 
 
 export default function Navbar({ smerovi })
@@ -28,11 +30,20 @@ export default function Navbar({ smerovi })
     const [prikazDialogaPrijave, podesiPrikazDialogaPrijave] = useState(false);
     const [prikazDialogaRegistracije, podesiPrikazDialogaRegistracije] = useState(false);
     const [ekranPrijave, podesiEkranPrijave] = useState('prijava'); // 'prijava' | 'reset-sifre'
-    const { ulogovanKorisnik, donacijeUkljucene, departmaniZaglavlja, brojZahteva } = usePage().props;
+    const { ulogovanKorisnik, donacijeUkljucene, departmaniZaglavlja, brojZahteva, brojPoslatihMaterijala } = usePage().props;
     // Početna prosleđuje `smerovi`; ostale stranice koriste deljeni prop.
     const departmani = smerovi ?? departmaniZaglavlja;
     const { url } = usePage();
     const naKorisnickojStranici = /^\/korisnik\/\d+$/.test(url);
+
+    // Smer i predmet sa otvorene stranice unapred se upisuju u formu.
+    const { mestoSlanja } = koristiGlobalniKontekst().podaci;
+    const [pocetnoSlanje, podesiPocetnoSlanje] = useState({});
+    const otvoriSlanje = (dodatno = {}) => {
+        podesiPocetnoSlanje({ ...mestoSlanja, ...dodatno });
+        podesiPrikazDialogaDodavanja(true);
+    };
+    useEffect(() => pretplatiSeNaSlanje(otvoriSlanje), [mestoSlanja]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const obradiKlikProfila = () => {
         if(ulogovanKorisnik){
@@ -76,13 +87,20 @@ export default function Navbar({ smerovi })
 
     // Sve radnje su u hamburger meniju, ovim redom.
     const radnje = [
-        ulogovanKorisnik && {
-            natpis: verifikovan ? 'Objavi materijal' : 'Verifikacija potrebna',
+        {
+            // Bez verifikovanog naloga materijal ide na odobrenje administratoru.
+            natpis: verifikovan ? 'Objavi materijal' : 'Pošalji materijal',
             Ikonica: FaUpload,
-            boja: verifikovan ? 'bg-akcija-objavi' : 'bg-akcija-tema',
-            klik: verifikovan
-                ? () => podesiPrikazDialogaDodavanja(true)
-                : () => prikaziToastNotifikaciju("Za objavu materijala je potrebana verifikacija. Posetite Vaš profil.", TipToastNotifikacije.Info),
+            boja: 'bg-akcija-objavi',
+            klik: () => otvoriSlanje(),
+        },
+        jeAdmin && {
+            natpis: 'Materijali na čekanju',
+            Ikonica: FaInbox,
+            boja: 'bg-akcija-objavi',
+            oznaka: brojPoslatihMaterijala || null,
+            opisOznake: 'na čekanju',
+            klik: () => router.visit('/admin/materijali'),
         },
         jeAdmin && {
             natpis: 'Drive import',
@@ -161,7 +179,18 @@ export default function Navbar({ smerovi })
                 <BurgerMenu stavke={radnje}/>
             </div>
 
-            <Dialog naslov={'Objavi materijal'} prikaziDialog={prikaziDialogDodavanja} podesiPrikaziDialog={podesiPrikazDialogaDodavanja} sadrzaj={<ObjavaMaterijala podesiPrikazDialoga={podesiPrikazDialogaDodavanja}/>}/>
+            <Dialog
+                naslov={verifikovan ? 'Objavi materijal' : 'Pošalji materijal'}
+                prikaziDialog={prikaziDialogDodavanja}
+                podesiPrikaziDialog={podesiPrikazDialogaDodavanja}
+                sadrzaj={
+                    <ObjavaMaterijala
+                        pocetno={pocetnoSlanje}
+                        podesiPrikazDialoga={podesiPrikazDialogaDodavanja}
+                        otvoriRegistraciju={() => { podesiPrikazDialogaDodavanja(false); otvoriRegistraciju(); }}
+                    />
+                }
+            />
             <Dialog naslov={'Verifikacija'} prikaziDialog={prikazDialogaVerifikacije} podesiPrikaziDialog={podesiPrikazDialogaVerifikacije} sadrzaj={<VerifikacijaDialog podesiPrikazDialoga={podesiPrikazDialogaVerifikacije}/>}/>
             <Dialog naslov={'Podrška'} prikaziDialog={prikazDialogaPodrske} podesiPrikaziDialog={podesiPrikazDialogaPodrske} sadrzaj={<PrijaviProblem podesiPrikazDialoga={podesiPrikazDialogaPodrske}/>}/>
             <Dialog

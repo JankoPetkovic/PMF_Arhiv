@@ -70,9 +70,9 @@ export default function Registracija({podesiPrikaziDialog}) {
         sifra_potvrda: "",
       });
 
-      podesiPrikaziDialog(false)
+      podesiPrikaziDialog?.(false) // nema ga kad je registracija otvorena kao stranica
       prikaziToastNotifikaciju('Korisnik uspešno registrovan', TipToastNotifikacije.Info);
-      router.visit('korisnik/' + odgovor.data.korisnik_id)
+      router.visit('/korisnik/' + odgovor.data.korisnik_id)
     } catch (error) {
       podesiProcesuiranje(false);
       if (error.response && error.response.status === 422) {

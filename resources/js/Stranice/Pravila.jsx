@@ -1,7 +1,7 @@
 import { Link, usePage } from "@inertiajs/react";
 import Navbar from "../Komponente/Alati/Navbar";
 
-const POSLEDNJA_IZMENA = '8. 12. 2026.';
+const POSLEDNJA_IZMENA = '24. 12. 2026.';
 
 function Odeljak({ id, naslov, children }) {
     return (
@@ -76,6 +76,10 @@ export default function Pravila() {
                                     pregledaju i preuzimaju. Ako smatrate da neki materijal krši vaša prava, pišite na <Mejl /> ili preko
                                     „Podrška“ u meniju, i uklonićemo ga.
                                 </p>
+                                <p>
+                                    Materijal možete poslati i bez naloga ili sa nepotvrđenim nalogom. Tada ga prvo pregleda administrator i postaje
+                                    javan tek kad ga odobri; odbijen materijal se briše.
+                                </p>
                                 <p>Administrator može bez najave ukloniti materijal ili komentar i ograničiti nalog koji krši ova pravila.</p>
                             </Odeljak>
 
@@ -132,6 +136,10 @@ export default function Pravila() {
                                     <li><b>Lozinka:</b> čuva se samo u šifrovanom obliku (heš); niko je ne može pročitati, ni administrator.</li>
                                     <li><b>Mejl:</b> koristi se za kodove za verifikaciju i promenu lozinke i za važna obaveštenja. Ne šaljemo reklame.</li>
                                     <li><b>Vaš sadržaj:</b> objavljeni materijali, komentari i ocene.</li>
+                                    <li>
+                                        <b>Materijal poslat bez naloga:</b> čuvamo fajl ili vezu i izabrani predmet, bez podataka o pošiljaocu. Ako u istoj
+                                        poseti napravite nalog ili se prijavite, materijal se vezuje za taj nalog, da bismo vam javili kad bude objavljen.
+                                    </li>
                                     <li><b>Dnevnik radnji:</b> prijave, objave, izmene i brisanja, radi bezbednosti i rešavanja problema.</li>
                                     <li><b>Prijave problema:</b> tekst koji pošaljete preko „Podrška“.</li>
                                 </Spisak>

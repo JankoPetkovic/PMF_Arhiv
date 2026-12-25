@@ -19,11 +19,12 @@ export default function Home({ smerovi, flash, dostupniDepartmani, dostupniNivoi
     } else if (flash.success){
       prikaziToastNotifikaciju(flash.success, TipToastNotifikacije.Uspesno);
     }
-    podesiPodatke({
+    podesiPodatke((prethodni) => ({
+      ...prethodni,
       dostupniDepartmani: dostupniDepartmani,
       dostupniNivoiStudija: dostupniNivoiStudija,
       dostupniTipoviMaterijala: dostupniTipoviMaterijala
-    })
+    }))
 
     if(ulogovanKorisnik && ulogovanKorisnik?.smerovi_korisnika?.length > 0){
       podesiTekstMaterijal("Najnoviji materijali sa vaših smerova:")

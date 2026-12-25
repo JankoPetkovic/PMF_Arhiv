@@ -4,6 +4,8 @@ namespace App\Providers;
 
 use App\Models\Departman;
 use App\Models\Korisnik;
+use App\Models\PoslatiMaterijal;
+use App\Services\FajlMaterijala;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
@@ -58,6 +60,9 @@ class AppServiceProvider extends ServiceProvider
                 return $aktivni()->whereNotNull('rucna_verifikacija_zatrazena')->count()
                     + $aktivni()->whereNotNull('reset_sifre_zatrazen')->whereNull('reset_sifre_odobren')->count();
             },
+            // Broj poslatih materijala koji čekaju odobrenje, oznaka u meniju; samo za admina.
+            'brojPoslatihMaterijala' => fn () => Auth::user()?->tipUloge?->naziv === 'Admin' ? PoslatiMaterijal::count() : null,
+            'maksFajlBajtova' => fn () => FajlMaterijala::maksBajtova(),
             'donacijeUkljucene' => fn() => \App\Http\Controllers\KontrolerDonacija::ukljucene(),
             // Početna iste podatke već dobija kao prop `smerovi`.
             'departmaniZaglavlja' => fn() => request()->routeIs('home') ? null : Departman::zaZaglavlje(),

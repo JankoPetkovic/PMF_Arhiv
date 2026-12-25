@@ -18,6 +18,8 @@ import { prikaziToastNotifikaciju } from '../PomocniAlati/ToastNotifikacijaServi
 import TipToastNotifikacije from '../PomocniAlati/TipToastNotifikacije';
 import { izgledDepartmana } from '../PomocniAlati/izgledDepartmana';
 import skracenicaNivoaStudija from '../PomocniAlati/skracenicaNivoaStudija';
+import { otvoriSlanje, pitajGrupu, podtipRoka } from '../PomocniAlati/slanjeMaterijala';
+import { GLAVNO_DUGME, SPOREDNO_DUGME } from '../PomocniAlati/klaseFormi';
 
 // Sentinel opcija za "Svi predmeti" – koristi se u pretraživom selectu predmeta.
 const SVI_PREDMETI = { predmet_id: 0, naziv: 'Svi predmeti' };
@@ -186,7 +188,7 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
             podesiUcitavanje(true);
             azurirajPoljeDostupneInformacije('dostupniMaterijali', '');
 
-            const odgovor = await ServisMaterijala.vratiMaterijale(filteri);
+            const odgovor = await ServisMaterijala.vratiMaterijale(filteri, { tiho: true });
 
             // Servis vraća false kad nema materijala.
             azurirajPoljeDostupneInformacije('dostupniMaterijali', odgovor ? odgovor.data : []);
@@ -230,6 +232,23 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
             ) || SVI_PREDMETI
         );
     }, [opcijePredmeta, izabraneInformacije.izabranPredmet]);
+
+    const izabranPredmet = izabranPredmetObjekat === SVI_PREDMETI ? null : izabranPredmetObjekat;
+
+    // Forma za slanje iz menija kreće od smera i predmeta koji su ovde otvoreni.
+    useEffect(() => {
+        podesiPodatke((prethodni) => ({ ...prethodni, mestoSlanja: { smer, predmet: izabranPredmet } }));
+        return () => podesiPodatke((prethodni) => ({ ...prethodni, mestoSlanja: null }));
+    }, [smer, izabranPredmet]);
+
+    // „Imaš blanket?“ uz završen ispit: forma je već popunjena tim rokom.
+    const posaljiBlanket = (predmetId, sekcija) => otvoriSlanje({
+        smer,
+        predmet: predmeti.find((p) => p.predmet_id === predmetId),
+        tip: 'Ispit',
+        podtip: podtipRoka(sekcija.rok),
+        skolskaGodina: sekcija.skolska_godina,
+    });
 
     // Broj aktivnih filtera (za indikator na ikonici i dugme za reset).
     const brojAktivnihFiltera = useMemo(() => {
@@ -309,6 +328,9 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
     const brojZaPrikaz = pretragaRezultati
         ? pretragaRezultati.length
         : dostupneInformacije.brDostupnihMaterijala;
+
+    // Arhiv je ovde stvarno prazan, nije ga ispraznio filter ili pretraga.
+    const praznaArhiva = nemaMaterijala && !pretragaRezultati && brojAktivnihFiltera === 0 && !izabraneInformacije.izabranaGodina;
 
     const ponistiSve = () => {
         resetujFiltere();
@@ -458,7 +480,7 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
                     </div>
 
                     {/* Desno: ispiti u sledećem roku (izabrani predmet ili svi predmeti smera) i komentari o predmetu.
-                        Na telefonu su ispiti iznad materijala, a komentari ispod. */}
+                        Na telefonu su ispiti iznad materijala (osim kad je arhiv prazan), a komentari ispod. */}
                     <div className="flex flex-col gap-3 sm:gap-5 lg:flex-row lg:items-start">
                     <div className="flex min-w-0 flex-1 flex-col gap-3 sm:gap-5">
                     {ucitavanje ? (
@@ -466,6 +488,17 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
                             <CircularProgress color="error" size={56}/>
                             <span className="font-medium text-tekst-2">Učitavanje materijala...</span>
                         </div>
+                    ) : praznaArhiva ? (
+                        <section aria-labelledby="prazna-arhiva" className="flex flex-col items-start gap-3 rounded-pregrada bg-staklo p-5 sm:p-8">
+                            <h2 id="prazna-arhiva" className="text-h2 [overflow-wrap:anywhere]">
+                                Još nema materijala za {izabranPredmet ? izabranPredmet.naziv : `smer ${smer.naziv_smera}`}
+                            </h2>
+                            <p>Imaš blanket, skriptu ili beleške? Pošalji ih, nalog nije potreban. Može i slika telefonom ili link ka Drive folderu.</p>
+                            <div className="flex w-full flex-col gap-2.5 sm:w-auto sm:flex-row">
+                                <button type="button" onClick={() => otvoriSlanje()} className={GLAVNO_DUGME}>Pošalji materijal</button>
+                                <button type="button" onClick={() => pitajGrupu(smer, izabranPredmet)} className={SPOREDNO_DUGME}>Pitaj grupu</button>
+                            </div>
+                        </section>
                     ) : nemaMaterijala ? (
                         <div className="flex flex-col items-start gap-3 rounded-pregrada bg-staklo p-5">
                             <p className="font-bold">Nema materijala za izabrane filtere.</p>
@@ -507,11 +540,12 @@ function SadrzajSmera({predmeti, smer, tipoviMaterijala, ispitniRok}) {
                         <aside className="contents min-w-0 lg:flex lg:w-85 lg:shrink-0 lg:flex-col lg:gap-5">
                             {ispitniRok && (
                                 <IspitiSmera
-                                    klase="order-first lg:order-none"
+                                    klase={praznaArhiva ? '' : 'order-first lg:order-none'}
                                     podaci={ispitniRok}
                                     nazivSmera={`${smer.naziv_smera} (${skracenicaNivoaStudija(smer.nivo_studija)})`}
                                     predmetId={izabranPredmetObjekat.predmet_id}
                                     izaberiPredmet={izaberiPredmetIspita}
+                                    posaljiBlanket={posaljiBlanket}
                                     ivica={izgled.ivica}
                                 />
                             )}

@@ -91,6 +91,7 @@ class Smer extends Model
         $tipoviMaterijala = TipMaterijala::all();
 
         $smer = [
+            'smer_id' => $siroviSmer->smer_id,
             'departman' => $siroviSmer->departman->naziv,
             'naziv_smera' => $siroviSmer->naziv_smera,
             'nivo_studija' => $siroviSmer->nivoStudija->nivo_studija,

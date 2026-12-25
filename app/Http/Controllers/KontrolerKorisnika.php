@@ -18,6 +18,7 @@ use App\Support\KodZaPotvrdu;
 use App\Http\Controllers\Controller;
 use App\Models\Korisnik;
 use App\Models\Smer;
+use App\Models\PoslatiMaterijal;
 use App\Models\Predmet;
 use App\Mail\PrijaviProblem;
 use App\Mail\ResetSifre;
@@ -60,6 +61,7 @@ class KontrolerKorisnika extends Controller
             $korisnik->zabeleziAkcijuKorisnika('Kreiranje', 'Kreiran korisnik( id: ' . $korisnik->korisnik_id . ', ime: ' . $korisnik->ime . ', prezime: '. $korisnik->prezime . ')');
             Auth::login($korisnik);
             $zahtev->session()->regenerate();
+            PoslatiMaterijal::preuzmiIzSesije($zahtev, $korisnik);
             $korisnik->zabeleziAkcijuKorisnika('Prijavljivanje');
             
             return response()->json($korisnik, 201);
@@ -388,6 +390,7 @@ class KontrolerKorisnika extends Controller
 
         Auth::login($korisnik);
         $zahtev->session()->regenerate();
+        PoslatiMaterijal::preuzmiIzSesije($zahtev, $korisnik);
         $korisnik->zabeleziAkcijuKorisnika('Prijavljivanje');
         return response()->json($korisnik, 201);
     }

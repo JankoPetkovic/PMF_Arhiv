@@ -1,7 +1,15 @@
 import { useRef, useState } from 'react';
 import { FiUpload } from "react-icons/fi";
+import { usePage } from "@inertiajs/react";
+import { EKSTENZIJE } from "../../PomocniAlati/slanjeMaterijala";
+
+// iPhone sam pretvara HEIC fotografije u JPG samo ako stranica ne kaže da prima HEIC.
+// JPG se vidi u svakom pregledaču, pa se tamo HEIC ne nudi.
+const jeIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+const PRIHVATA = EKSTENZIJE.filter((e) => !(jeIOS && e.startsWith('hei'))).map((e) => `.${e}`).join(',');
 
 export default function FajlUploader({ onFajloviDodati }) {
+  const { maksFajlBajtova } = usePage().props;
   const inputRef = useRef();
   const [prevuceno, podesiPrevuceno] = useState(false);
 
@@ -25,7 +33,7 @@ export default function FajlUploader({ onFajloviDodati }) {
         multiple
         ref={inputRef}
         onChange={obradiPromenu}
-        accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.zip,.txt,.odt,.png,.jpg,.jpeg"
+        accept={PRIHVATA}
         className="hidden"
       />
       <button
@@ -43,7 +51,7 @@ export default function FajlUploader({ onFajloviDodati }) {
         <FiUpload size={40} aria-hidden="true" className="shrink-0 text-uspeh" />
         <span className="font-naslov text-h2 font-extrabold">Prevuci fajlove ovde ili klikni</span>
         <span className="text-sitno text-tekst-2">
-          PDF, DOC, PPT, XLS, ZIP, TXT, ODT, PNG, JPG · maks. 50MB po fajlu
+          PDF, DOC, PPT, XLS, ZIP, RAR, TXT, ODT, PNG, JPG, WEBP, HEIC · najviše {Math.floor(maksFajlBajtova / (1024 * 1024))} MB po fajlu
         </span>
       </button>
     </>

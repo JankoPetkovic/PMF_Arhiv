@@ -16,7 +16,7 @@ import { mozeUpravljatiMaterijalom, podeliMaterijal, preuzmiMaterijal, tipFajla 
 import { GLAVNO_DUGME, IVICNO_DUGME, SPOREDNO_DUGME, TEKST_DUGME } from "../PomocniAlati/klaseFormi";
 import { FaDownload, FaShareAlt } from "react-icons/fa";
 
-const SLIKE = ['png', 'jpg', 'jpeg'];
+const SLIKE = ['png', 'jpg', 'jpeg', 'webp'];
 
 // Pregled koji pregledač ume sam: PDF i tekst u okviru, slike kao slike.
 function Pregled({ materijal }) {

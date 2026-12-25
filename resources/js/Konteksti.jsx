@@ -6,7 +6,8 @@ export const GlobalniProvider = ({ children }) => {
     const [podaci, podesiPodatke] = useState({
         dostupniDepartmani: '',
         dostupniNivoiStudija: '',
-        dostupniTipoviMaterijala: ''
+        dostupniTipoviMaterijala: '',
+        mestoSlanja: null, // { smer, predmet } otvorene stranice, za formu za slanje materijala
     });
 
     const upravljajKlikomVanElemenata = (

@@ -4,14 +4,15 @@ import TipToastNotifikacije from "../TipToastNotifikacije";
 
 export default class ServisMaterijala {
 
-    static async vratiMaterijale(filteri){
+    // `tiho`: stranica sama ispisuje da nema materijala.
+    static async vratiMaterijale(filteri, { tiho = false } = {}){
         try{
             const odgovor = await axios.get('/materijali', {
                 params:  filteri 
             });
             if(odgovor.data.data.length === 0){
                 // Isti toastId: dva zahteva zaredom (npr. React StrictMode u razvoju) daju jednu poruku.
-                prikaziToastNotifikaciju('Trenutno nema materijala za aktivne filtere', TipToastNotifikacije.Info, { toastId: 'nema-materijala' });
+                if (!tiho) prikaziToastNotifikaciju('Trenutno nema materijala za aktivne filtere', TipToastNotifikacije.Info, { toastId: 'nema-materijala' });
                 return false
             }
             else{
@@ -24,17 +25,14 @@ export default class ServisMaterijala {
         }
     }
 
+    // Objava i slanje ne prikazuju grešku ovde: forma je ispisuje uz fajl na koji se odnosi.
     static async sacuvajMaterijal(podaci){
-        try{
-            const odgovor = await axios.post('/materijali', podaci);
-            if (odgovor.status === 200) {
-                return true;
-            }
-            return false;
-        } catch (greska) {
-            prikaziToastNotifikaciju("Greška prilikom objavljivanja materijala", TipToastNotifikacije.Greska);
-            throw greska
-        }
+        await axios.post('/materijali', podaci);
+    }
+
+    // Bez verifikovanog naloga materijal ide na odobrenje.
+    static async posaljiNaOdobrenje(podaci){
+        await axios.post('/materijali/posalji', podaci);
     }
 
     static async obrisiMaterijal(id){

@@ -22,6 +22,7 @@ use App\Http\Controllers\KontrolerKomentara;
 use App\Http\Controllers\KontrolerDonacija;
 use App\Http\Controllers\KontrolerAnalitike;
 use App\Http\Controllers\KontrolerKalendara;
+use App\Http\Controllers\KontrolerPoslatihMaterijala;
 
 //Kontroler pocetne stranice
 Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
@@ -79,6 +80,14 @@ Route::get('/analitika', [KontrolerAnalitike::class, 'index'])->name('analitika'
 Route::get('/admin/kalendar', [KontrolerKalendara::class, 'index'])->name('admin.kalendar');
 Route::post('/admin/kalendar', [KontrolerKalendara::class, 'sacuvaj']);
 Route::delete('/admin/kalendar/{godina}', [KontrolerKalendara::class, 'obrisi'])->where('godina', '[0-9]+');
+
+// Slanje materijala bez verifikovanog naloga; ide na odobrenje. Poseban brojač, da slanje ne potroši pokušaje prijave.
+Route::post('/materijali/posalji', [KontrolerPoslatihMaterijala::class, 'posalji'])->middleware('throttle:40,1,posalji-materijal')->name('materijali.posalji');
+// Pregled i odobravanje poslatih materijala: samo admin, svima ostalima 404.
+Route::get('/admin/materijali', [KontrolerPoslatihMaterijala::class, 'index'])->name('admin.materijali');
+Route::get('/admin/materijali/{id}/fajl', [KontrolerPoslatihMaterijala::class, 'fajl'])->where('id', '[0-9]+');
+Route::post('/admin/materijali/{id}/objavi', [KontrolerPoslatihMaterijala::class, 'odobri'])->where('id', '[0-9]+');
+Route::delete('/admin/materijali/{id}', [KontrolerPoslatihMaterijala::class, 'ukloni'])->where('id', '[0-9]+');
 
 //Kontroler Korisnika
 Route::get('korisnik/registracija', [KontrolerKorisnika::class, 'create'])->name('korisnik.create');

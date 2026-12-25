@@ -112,4 +112,7 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    // Koliko meseci važi potvrda naloga (kod na mejl ili ručna verifikacija).
+    'verifikacija_meseci' => (int) env('VERIFIKACIJA_TRAJANJE_MESECI', 6),
+
 ];

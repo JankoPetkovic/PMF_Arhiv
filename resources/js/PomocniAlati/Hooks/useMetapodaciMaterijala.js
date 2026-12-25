@@ -99,7 +99,7 @@ export function useMetapodaciMaterijala(smer, {
                 if (jeInitijalnoPodtip.current) {
                     jeInitijalnoPodtip.current = false;
                     const match = podtipovi.find(p => p.naziv === initialPodtipNaziv);
-                    if (match) podesiIzabraniPodtip(match);
+                    podesiIzabraniPodtip(match ?? null);
                 }
             })
             .catch(() => podesiDostupnePodtipove([]))

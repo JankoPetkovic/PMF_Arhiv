@@ -319,6 +319,7 @@ class IspitniRok
             'sekcije' => [[
                 'kljuc' => $rok['kljuc'],
                 'rok' => $rok['naziv'],
+                'skolska_godina' => sprintf('%d-%02d', $rok['godina'], ($rok['godina'] + 1) % 100),
                 'prijava' => $rok['prijava'],
                 'trajanje' => [
                     'od' => min(array_column($trajanja, 'od')),

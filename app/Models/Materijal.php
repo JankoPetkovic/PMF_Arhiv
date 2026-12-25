@@ -292,7 +292,7 @@ class Materijal extends Model
 
         if (
             $korisnik->datum_verifikacije &&
-            $korisnik->datum_verifikacije->gt(now()->subMonths(env('VERIFIKACIJA_TRAJANJE_MESECI', 1)))
+            $korisnik->datum_verifikacije->gt(now()->subMonths(config('auth.verifikacija_meseci')))
         ) {
             $putanjaKreiranogMaterijala = Materijal::kreirajMaterijal(
                 $fajl, $departman, $nivoStudija, $smer, $godina, $predmet, $tipMaterijala, $podtipMaterijala, $akademskaGodina, $korisnik->korisnik_id

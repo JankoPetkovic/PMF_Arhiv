@@ -4,6 +4,10 @@ import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServi
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import ServisMaterijala from "../PomocniAlati/Servisi/ServisMaterijala";
 import ServisSmerova from "../PomocniAlati/Servisi/ServisSmerova";
+import ServisDepartmana from "../PomocniAlati/Servisi/ServisDepartmana";
+import ServisNivoaStudija from "../PomocniAlati/Servisi/ServisNivoaStudija";
+import ServisTipovaMaterijala from "../PomocniAlati/Servisi/ServisTipovaMaterijala";
+import { jeDriveVeza, prekidaSlanje, problemFajla, razlogGreske } from "../PomocniAlati/slanjeMaterijala";
 import { koristiGlobalniKontekst } from "../Konteksti";
 import { useMetapodaciMaterijala } from "../PomocniAlati/Hooks/useMetapodaciMaterijala";
 import { objaviPromenuMaterijala } from "../PomocniAlati/dogadjajiMaterijala";
@@ -11,8 +15,8 @@ import { useState, useEffect } from "react";
 import { FaTimes, FaEdit } from "react-icons/fa";
 import { IoCloudUpload } from "react-icons/io5";
 import { izgledDepartmana } from "../PomocniAlati/izgledDepartmana";
-import { GLAVNO_DUGME, SPOREDNO_DUGME } from "../PomocniAlati/klaseFormi";
-import { router, usePage } from "@inertiajs/react";
+import { GLAVNO_DUGME, KLASE_POLJA, SPOREDNO_DUGME } from "../PomocniAlati/klaseFormi";
+import { Link, router, usePage } from "@inertiajs/react";
 
 const ZABRANJENI_ZNAKOVI = /[\\\/:*?"<>|]/;
 const REZERVISANA_IMENA = [
@@ -49,11 +53,33 @@ function IkonicaFajla({ naziv }) {
     );
 }
 
-export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
-    const { ulogovanKorisnik } = usePage().props;
-    const { podaci } = koristiGlobalniKontekst();
+/**
+ * Forma za slanje materijala. Verifikovan nalog objavljuje odmah; gost i neverifikovan nalog
+ * šalju na odobrenje, a mogu da pošalju i vezu ka Drive folderu.
+ *
+ * @param pocetno  unapred popunjeno: { smer, predmet, tip, podtip, skolskaGodina } (vidi otvoriSlanje)
+ */
+export default function ObjavaMaterijala({ podesiPrikazDialoga, otvoriRegistraciju, pocetno = {} }) {
+    const { ulogovanKorisnik, maksFajlBajtova } = usePage().props;
+    const { podaci, podesiPodatke } = koristiGlobalniKontekst();
+    const verifikovan = !!ulogovanKorisnik?.status_verifikacije?.verifikovan;
 
     const korisnikSmerovi = ulogovanKorisnik?.smerovi_korisnika ?? [];
+    const [pocetniSmer] = useState(pocetno.smer ?? korisnikSmerovi[0] ?? null);
+    const pocetnaGodina = pocetno.predmet?.godina;
+
+    // Spiskovi za izbor stižu sa početne ili stranice smera; na ostalim stranicama se učitavaju ovde.
+    useEffect(() => {
+        const dopuni = (polje, ucitaj) => {
+            if (podaci[polje]?.length) return;
+            ucitaj()
+                .then((lista) => podesiPodatke((prethodni) => ({ ...prethodni, [polje]: lista })))
+                .catch(() => {}); // Servis je već prikazao grešku.
+        };
+        dopuni('dostupniDepartmani', ServisDepartmana.vratiDepartmane);
+        dopuni('dostupniNivoiStudija', ServisNivoaStudija.vratiNivoeStudija);
+        dopuni('dostupniTipoviMaterijala', ServisTipovaMaterijala.vratiTipoveMaterijala);
+    }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const [korak, podesiKorak] = useState(1);
 
@@ -74,15 +100,24 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
 
     const azurirajNaziv = (id, noviNaziv) =>
         podesiStavkeFajlova(prev =>
-            prev.map(s => s.id === id ? { ...s, naziv: noviNaziv } : s)
+            prev.map(s => s.id === id ? { ...s, naziv: noviNaziv, greska: null } : s)
         );
 
-    // ── Smer (pre-fill iz profila korisnika) ─────────────────────
-    const [aktivniSmer, podesiAktivniSmer] = useState(
-        korisnikSmerovi.length > 0 ? korisnikSmerovi[0] : null
-    );
-    // Ako korisnik nema smer u profilu, odmah otvori editovanje
-    const [urediSmer, podesiUrediSmer] = useState(korisnikSmerovi.length === 0);
+    const problemStavke = (stavka) => imaNedozvoljeneKaraktere(stavka.naziv)
+        ? 'Naziv sadrži nedozvoljene karaktere'
+        : problemFajla(stavka.naziv, stavka.fajl.size, maksFajlBajtova);
+
+    // ── Veza ka Drive folderu (umesto fajlova ili uz njih) ───────
+    const [unosVeze, podesiUnosVeze] = useState('');
+    const [greskaVeze, podesiGreskuVeze] = useState(null);
+    const veza = unosVeze.trim();
+
+    // ── Smer: sa otvorene stranice, inače iz profila korisnika ───
+    const [aktivniSmer, podesiAktivniSmer] = useState(pocetniSmer);
+    // Bez ijednog od ta dva odmah se otvara izbor.
+    const [urediSmer, podesiUrediSmer] = useState(!pocetniSmer);
+    const ponudjeniSmerovi = korisnikSmerovi.some((s) => s.smer_id === aktivniSmer?.smer_id)
+        ? korisnikSmerovi : [];
     const [editDepartman, podesiEditDepartman] = useState('');
     const [editNivoStudija, podesiEditNivoStudija] = useState('');
     const [editSmer, podesiEditSmer] = useState('');
@@ -102,17 +137,25 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
         podesiIzabraniPodtip: podesiIzabraniPodTipMaterijala,
         ucitavaPodtipove,
         izabranaSkolskaGodina, podesiIzabranaSkolskaGodinu,
-    } = useMetapodaciMaterijala(aktivniSmer);
+    } = useMetapodaciMaterijala(aktivniSmer, {
+        initialPredmetId: pocetno.predmet?.predmet_id,
+        initialTipNaziv: pocetno.tip,
+        initialPodtipNaziv: pocetno.podtip,
+        initialSkolskaGodinaNaziv: pocetno.skolskaGodina,
+    });
 
     // ── Upload ───────────────────────────────────────────────────
     const [uploading, podesiUploading] = useState(false);
     const [uploadBrojac, podesiUploadBrojac] = useState(0);
+    // Posle slanja na odobrenje forma se zamenjuje potvrdom.
+    const [poslatoNaOdobrenje, podesiPoslatoNaOdobrenje] = useState(false);
 
-    // Kada se promeni smer — postavi godinu iz profila korisnika (hook resetuje predmete)
+    // Kada se promeni smer — postavi godinu traženog predmeta ili iz profila (hook resetuje predmete)
     useEffect(() => {
         if (!aktivniSmer) { podesiIzabranugodinu(null); return; }
         const maxGodina = aktivniSmer.nivo_studija_id === 2 ? 2 : 3;
-        const godinaVrednost = Math.min(ulogovanKorisnik?.godina ?? 1, maxGodina);
+        const godinaVrednost = (aktivniSmer === pocetniSmer && pocetnaGodina)
+            || Math.min(ulogovanKorisnik?.godina ?? 1, maxGodina);
         podesiIzabranugodinu({ naziv: `${godinaVrednost}. Godina`, vrednost: godinaVrednost });
     }, [aktivniSmer]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -155,69 +198,113 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
         podesiDostupneEditSmerove([]);
     };
 
+    const imaFajlova = stavkeFajlova.length > 0;
     const sviFajloviValidni = () =>
-        stavkeFajlova.length > 0 &&
-        stavkeFajlova.every(s => !imaNedozvoljeneKaraktere(s.naziv));
+        (imaFajlova || veza !== '') &&
+        (veza === '' || jeDriveVeza(veza)) &&
+        stavkeFajlova.every(s => !problemStavke(s));
 
+    // Podtip i id moraju biti pravi redovi iz baze, ne samo unapred upisan naziv.
+    const imaTip = izabraniTipMaterijala?.tip_materijala_id && izabraniPodTipMaterijala?.podtip_materijala_id;
+    // Fajl za objavu traži sve; na odobrenje je dovoljan predmet, a uz samu vezu smer. Ostalo dopunjava admin.
     const mozePodaci = () =>
-        !urediSmer && aktivniSmer && izabranaGodina && izabraniPredmet &&
-        izabraniTipMaterijala && izabraniPodTipMaterijala && izabranaSkolskaGodina;
+        !urediSmer && aktivniSmer && !ucitavaPredmete &&
+        (!imaFajlova || (izabranaGodina && izabraniPredmet && izabranaSkolskaGodina && (!verifikovan || imaTip)));
+
+    const podaciObjave = () => {
+        const forma = new FormData();
+        forma.append('departman', JSON.stringify({ naziv: aktivniSmer.departman }));
+        forma.append('nivoStudija', JSON.stringify({
+            nivo_studija_id: aktivniSmer.nivo_studija_id,
+            nivo_studija: aktivniSmer.nivo_studija,
+        }));
+        forma.append('smer', JSON.stringify({
+            smer_id: aktivniSmer.smer_id,
+            naziv_smera: aktivniSmer.naziv_smera,
+        }));
+        forma.append('godina', JSON.stringify(izabranaGodina));
+        forma.append('predmet', JSON.stringify(izabraniPredmet));
+        forma.append('tipMaterijala', JSON.stringify(izabraniTipMaterijala));
+        forma.append('podtipMaterijala', JSON.stringify(izabraniPodTipMaterijala));
+        forma.append('akademskaGodina', izabranaSkolskaGodina.naziv);
+        forma.append('korisnickiMejl', ulogovanKorisnik.korisnicki_email);
+        return forma;
+    };
+
+    const podaciZaOdobrenje = () => {
+        const forma = new FormData();
+        const dodaj = (polje, vrednost) => vrednost && forma.append(polje, vrednost);
+        dodaj('smer_id', aktivniSmer.smer_id);
+        dodaj('predmet_id', izabraniPredmet?.predmet_id);
+        dodaj('tip_materijala_id', izabraniTipMaterijala?.tip_materijala_id);
+        dodaj('podtip_materijala_id', izabraniPodTipMaterijala?.podtip_materijala_id);
+        dodaj('skolska_godina', izabranaSkolskaGodina?.naziv);
+        return forma;
+    };
+
+    const posaljiFajl = ({ fajl, naziv }) => {
+        const fajlZaUpload = naziv !== fajl.name
+            ? new File([fajl], naziv, { type: fajl.type, lastModified: fajl.lastModified })
+            : fajl;
+        const forma = verifikovan ? podaciObjave() : podaciZaOdobrenje();
+        forma.append('fajl', fajlZaUpload);
+        return verifikovan ? ServisMaterijala.sacuvajMaterijal(forma) : ServisMaterijala.posaljiNaOdobrenje(forma);
+    };
 
     const obradiObjavu = async () => {
         if (!mozePodaci() || !sviFajloviValidni() || uploading) return;
         podesiUploading(true);
 
-        let uspesnih = 0;
-        for (let i = 0; i < stavkeFajlova.length; i++) {
+        // Neuspeli fajlovi ostaju u formi, svaki sa svojim razlogom; uspeli se sklanjaju da se ne pošalju dvaput.
+        const neuspeli = [];
+        let prekid = null;
+        for (const [i, stavka] of stavkeFajlova.entries()) {
+            if (prekid) { neuspeli.push({ ...stavka, greska: prekid }); continue; }
             podesiUploadBrojac(i + 1);
-            const stavka = stavkeFajlova[i];
-
-            const fajlZaUpload = stavka.naziv !== stavka.fajl.name
-                ? new File([stavka.fajl], stavka.naziv, {
-                    type: stavka.fajl.type,
-                    lastModified: stavka.fajl.lastModified,
-                  })
-                : stavka.fajl;
-
-            const podaciForme = new FormData();
-            podaciForme.append('departman', JSON.stringify({ naziv: aktivniSmer.departman }));
-            podaciForme.append('nivoStudija', JSON.stringify({
-                nivo_studija_id: aktivniSmer.nivo_studija_id,
-                nivo_studija: aktivniSmer.nivo_studija,
-            }));
-            podaciForme.append('smer', JSON.stringify({
-                smer_id: aktivniSmer.smer_id,
-                naziv_smera: aktivniSmer.naziv_smera,
-            }));
-            podaciForme.append('godina', JSON.stringify(izabranaGodina));
-            podaciForme.append('predmet', JSON.stringify(izabraniPredmet));
-            podaciForme.append('tipMaterijala', JSON.stringify(izabraniTipMaterijala));
-            podaciForme.append('podtipMaterijala', JSON.stringify(izabraniPodTipMaterijala));
-            podaciForme.append('akademskaGodina', izabranaSkolskaGodina.naziv);
-            podaciForme.append('korisnickiMejl', ulogovanKorisnik.korisnicki_email);
-            podaciForme.append('fajl', fajlZaUpload);
-
             try {
-                const ok = await ServisMaterijala.sacuvajMaterijal(podaciForme);
-                if (ok) uspesnih++;
-            } catch (_) {}
+                await posaljiFajl(stavka);
+            } catch (greska) {
+                const razlog = razlogGreske(greska);
+                neuspeli.push({ ...stavka, greska: razlog });
+                if (prekidaSlanje(greska)) prekid = razlog;
+            }
+        }
+        const uspesnih = stavkeFajlova.length - neuspeli.length;
+
+        let vezaPoslata = false;
+        let novaGreskaVeze = prekid;
+        if (veza && !prekid) {
+            try {
+                const forma = podaciZaOdobrenje();
+                forma.append('veza', veza);
+                await ServisMaterijala.posaljiNaOdobrenje(forma);
+                vezaPoslata = true;
+            } catch (greska) {
+                novaGreskaVeze = razlogGreske(greska);
+            }
         }
 
-        if (uspesnih > 0) {
+        if (verifikovan && uspesnih > 0) {
             prikaziToastNotifikaciju(
-                uspesnih === 1
-                    ? 'Materijal je uspešno objavljen'
-                    : `${uspesnih} materijala su uspešno objavljena`,
+                uspesnih === 1 ? 'Materijal je uspešno objavljen' : `Uspešno objavljeno materijala: ${uspesnih}`,
                 TipToastNotifikacije.Uspesno
             );
-        }
-
-        if (uspesnih > 0) {
             objaviPromenuMaterijala();
+            router.reload();
         }
 
-        router.reload();
-        podesiPrikazDialoga(false);
+        podesiUploading(false);
+        podesiStavkeFajlova(neuspeli);
+        if (vezaPoslata) podesiUnosVeze('');
+        podesiGreskuVeze(veza && !vezaPoslata ? novaGreskaVeze : null);
+
+        if (neuspeli.length > 0 || (veza && !vezaPoslata)) {
+            podesiKorak(1);
+        } else if (vezaPoslata || !verifikovan) {
+            podesiPoslatoNaOdobrenje(true);
+        } else {
+            podesiPrikazDialoga(false);
+        }
     };
 
     // ── Prikaz ───────────────────────────────────────────────────
@@ -226,8 +313,10 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
         aktivniSmer?.departman,
         aktivniSmer?.naziv_smera,
         izabraniPredmet?.naziv,
+        izabraniPredmet && izabraniPodTipMaterijala?.naziv,
         izabraniPredmet && izabranaSkolskaGodina?.naziv,
     ].filter(Boolean).join(' / ') || 'Predmet još nije izabran';
+    const imaNeuspelih = greskaVeze || stavkeFajlova.some((s) => s.greska);
 
     const koraci = [
         { broj: 1, naziv: 'Fajlovi', zakljucan: uploading },
@@ -237,12 +326,19 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
     // Korak 1: izbor fajlova
     const sadrzajFajlova = (
         <>
+            {imaNeuspelih && (
+                <p role="alert" className="rounded-polje border-2 border-greska bg-list p-3 font-bold">
+                    Nije sve poslato. Ono što nije prošlo je ovde, sa razlogom, a izabrani podaci su sačuvani.
+                </p>
+            )}
+
             <FajlUploader onFajloviDodati={dodajFajlove} />
 
             {stavkeFajlova.length > 0 && (
                 <ul className="space-y-2">
                     {stavkeFajlova.map(stavka => {
-                        const nevalidan = imaNedozvoljeneKaraktere(stavka.naziv);
+                        const problem = problemStavke(stavka) ?? stavka.greska;
+                        const nevalidan = !!problem;
                         return (
                             <li
                                 key={stavka.id}
@@ -263,7 +359,7 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                                     <p className="mt-1 text-sitno text-tekst-2">
                                         {formatirajVelicinu(stavka.fajl.size)}
                                         {nevalidan && (
-                                            <span className="font-bold text-greska"> · Naziv sadrži nedozvoljene karaktere</span>
+                                            <span className="font-bold text-greska"> · {problem}</span>
                                         )}
                                     </p>
                                 </div>
@@ -280,6 +376,30 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                         );
                     })}
                 </ul>
+            )}
+
+            <label className="flex flex-col gap-1">
+                <span className="text-sitno font-bold">Ili nalepi link ka Google Drive folderu</span>
+                <input
+                    type="url"
+                    inputMode="url"
+                    value={unosVeze}
+                    onChange={(e) => { podesiUnosVeze(e.target.value); podesiGreskuVeze(null); }}
+                    placeholder="https://drive.google.com/drive/folders/…"
+                    aria-invalid={!!greskaVeze || (veza !== '' && !jeDriveVeza(veza))}
+                    className={KLASE_POLJA}
+                />
+                {(greskaVeze || (veza !== '' && !jeDriveVeza(veza))) ? (
+                    <span className="text-sitno font-bold text-greska">{greskaVeze ?? 'Link treba da počinje sa https://drive.google.com/'}</span>
+                ) : (
+                    <span className="text-sitno text-tekst-2">Folder treba da bude podeljen sa svima koji imaju link.</span>
+                )}
+            </label>
+
+            {!verifikovan && (
+                <p className="text-sitno text-tekst-2">
+                    {ulogovanKorisnik ? 'Nalog nije potvrđen, pa materijal' : 'Nalog nije potreban. Materijal'} postaje javan kad ga administrator pregleda.
+                </p>
             )}
 
             <div className="flex flex-col sm:flex-row sm:justify-end">
@@ -314,10 +434,10 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                 </div>
 
                 {!urediSmer && aktivniSmer ? (
-                    korisnikSmerovi.length > 1 ? (
+                    ponudjeniSmerovi.length > 1 ? (
                         <CustomSelect
                             klase="w-full"
-                            opcije={korisnikSmerovi}
+                            opcije={ponudjeniSmerovi}
                             vrednost={aktivniSmer}
                             podesiSelektovaneOpcije={podesiAktivniSmer}
                             labela="Tvoji smerovi"
@@ -409,13 +529,15 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                     labela="Predmet"
                     zakljucana={!aktivniSmer || !izabranaGodina || ucitavaPredmete || urediSmer}
                     tooltipTekst="Izaberi godinu studija!"
-                    obaveznoPolje
+                    obaveznoPolje={imaFajlova}
                 />
             </div>
 
             {/* Tip + Podtip materijala */}
             <div role="group" aria-label="Tip materijala" className="space-y-2">
-                <p className="text-sitno font-bold">Tip materijala *</p>
+                <p className="text-sitno font-bold">
+                    Tip materijala {verifikovan && imaFajlova ? '*' : <span className="font-normal text-tekst-2">(ako znaš)</span>}
+                </p>
                 <div className="flex flex-wrap gap-2">
                     {(podaci.dostupniTipoviMaterijala || []).map(tip => {
                         const izabran = izabraniTipMaterijala?.tip_materijala_id === tip.tip_materijala_id;
@@ -444,12 +566,12 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                 labela="Podtip materijala"
                 zakljucana={!izabraniTipMaterijala || ucitavaPodtipove}
                 tooltipTekst="Izaberi tip materijala!"
-                obaveznoPolje
+                obaveznoPolje={verifikovan && imaFajlova}
             />
 
-            <p className="text-sitno text-tekst-2">Izbor važi za sve fajlove u ovoj objavi.</p>
+            <p className="text-sitno text-tekst-2">{imaFajlova ? 'Izbor važi za sve fajlove koje šalješ.' : 'Uz link je dovoljan smer.'}</p>
             <p className="text-sitno text-tekst-2">
-                Objavom potvrđujete da imate pravo da delite ove fajlove (vidi <a className="font-bold underline" href="/pravila#materijali" target="_blank" rel="noopener noreferrer">pravila objavljivanja</a>).
+                Slanjem potvrđuješ da imaš pravo da deliš ove materijale (vidi <a className="font-bold underline" href="/pravila#materijali" target="_blank" rel="noopener noreferrer">pravila objavljivanja</a>).
             </p>
 
             <div className="flex flex-col-reverse gap-2.5 sm:flex-row sm:justify-between">
@@ -470,13 +592,41 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga }) {
                 >
                     <IoCloudUpload size={18} aria-hidden="true" />
                     {uploading
-                        ? `Učitavanje ${uploadBrojac}/${stavkeFajlova.length}...`
-                        : `Objavi ${stavkeFajlova.length} ${stavkeFajlova.length === 1 ? 'materijal' : 'materijala'}`
+                        ? (imaFajlova ? `Slanje ${uploadBrojac}/${stavkeFajlova.length}...` : 'Slanje...')
+                        : verifikovan && imaFajlova
+                            ? `Objavi ${stavkeFajlova.length} ${stavkeFajlova.length === 1 ? 'materijal' : 'materijala'}`
+                            : 'Pošalji na odobrenje'
                     }
                 </button>
             </div>
         </>
     );
+
+    if (poslatoNaOdobrenje) {
+        return (
+            <div role="status" className="w-full space-y-4 sm:w-[35rem] sm:max-w-[calc(95vw-3.5rem)]">
+                <h3 className="text-h2">Hvala, stiglo je!</h3>
+                <p>Administrator će pregledati materijal i objaviti ga. Do tada ga ne vidi niko drugi.</p>
+                {!ulogovanKorisnik ? (
+                    <p>Ako napraviš nalog, javićemo ti mejlom kad bude objavljen, a sa potvrđenim nalogom objavljuješ odmah, bez čekanja.</p>
+                ) : (
+                    <p>
+                        Javićemo ti mejlom kad bude objavljen.
+                        {!verifikovan && <> Kad <Link href={`/korisnik/${ulogovanKorisnik.korisnik_id}`} className="font-bold underline">potvrdiš nalog</Link>, objavljuješ odmah, bez čekanja.</>}
+                    </p>
+                )}
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-wrap">
+                    {!ulogovanKorisnik && otvoriRegistraciju && (
+                        <button type="button" onClick={otvoriRegistraciju} className={GLAVNO_DUGME}>Napravi nalog</button>
+                    )}
+                    <button type="button" onClick={() => { podesiPoslatoNaOdobrenje(false); podesiKorak(1); }} className={SPOREDNO_DUGME}>
+                        Pošalji još nešto
+                    </button>
+                    <button type="button" onClick={() => podesiPrikazDialoga(false)} className={SPOREDNO_DUGME}>Zatvori</button>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <div className="w-full space-y-3 sm:w-[35rem] sm:max-w-[calc(95vw-3.5rem)]">

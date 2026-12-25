@@ -1,4 +1,5 @@
 import { opsegDatuma, terminIspita, danaDo } from "../PomocniAlati/format";
+import { IVICNO_DUGME } from "../PomocniAlati/klaseFormi";
 
 // Ispit je prošao kad su mu svi termini pre današnjeg dana.
 const prosao = (ispit) => {
@@ -137,7 +138,8 @@ function IzvorRasporeda({ sekcija }) {
 
 // Stranica smera, aktuelni rok. Sa izabranim predmetom: termin njegovog ispita.
 // Bez izabranog predmeta: termini svih predmeta smera.
-export function IspitiSmera({ podaci, nazivSmera, predmetId, izaberiPredmet, ivica = '', klase = '' }) {
+// Uz završen ispit stoji dugme koje otvara formu za slanje blanketa (`posaljiBlanket(predmetId, sekcija)`).
+export function IspitiSmera({ podaci, nazivSmera, predmetId, izaberiPredmet, posaljiBlanket, ivica = '', klase = '' }) {
     const okvir = `${ivica} ${klase} flex flex-col gap-3 rounded-t-kartica rounded-b-ploca border-t-8 bg-staklo p-4 text-tekst`;
 
     if (predmetId) {
@@ -163,6 +165,11 @@ export function IspitiSmera({ podaci, nazivSmera, predmetId, izaberiPredmet, ivi
                     </dl>
                 ) : (
                     <BezIspita podaci={podaci} sekcija={sekcija} nazivSmera={nazivSmera} predmet/>
+                )}
+                {ispit && prosao(ispit) && (
+                    <button type="button" onClick={() => posaljiBlanket(predmetId, sekcija)} className={IVICNO_DUGME}>
+                        Imaš blanket?
+                    </button>
                 )}
                 <IzvorRasporeda sekcija={sekcija}/>
             </section>
@@ -193,15 +200,27 @@ export function IspitiSmera({ podaci, nazivSmera, predmetId, izaberiPredmet, ivi
                         ) : (
                             <ul aria-label={`Ispiti, ${sekcija.rok} rok`} className="-mx-1 flex max-h-96 flex-col overflow-y-auto lg:max-h-[50vh]">
                                 {ispiti.map((i) => (
-                                    <li key={i.id} className={`border-b border-linija px-1 py-2 last:border-b-0 ${prosao(i) ? 'opacity-60' : ''}`}>
-                                        <button
-                                            type="button"
-                                            onClick={() => izaberiPredmet(i.id)}
-                                            className="cursor-pointer text-left font-bold underline decoration-linija-polja underline-offset-2 hover:decoration-tekst"
-                                        >
-                                            {i.naziv}
-                                        </button>
-                                        <span className="block text-sitno text-tekst-2"><Termini ispit={i}/></span>
+                                    <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 border-b border-linija px-1 py-2 last:border-b-0">
+                                        <div className={`min-w-0 flex-1 basis-40 ${prosao(i) ? 'opacity-60' : ''}`}>
+                                            <button
+                                                type="button"
+                                                onClick={() => izaberiPredmet(i.id)}
+                                                className="cursor-pointer text-left font-bold underline decoration-linija-polja underline-offset-2 hover:decoration-tekst"
+                                            >
+                                                {i.naziv}
+                                            </button>
+                                            <span className="block text-sitno text-tekst-2"><Termini ispit={i}/></span>
+                                        </div>
+                                        {prosao(i) && (
+                                            <button
+                                                type="button"
+                                                aria-label={`Imaš blanket? ${i.naziv}`}
+                                                onClick={() => posaljiBlanket(i.id, sekcija)}
+                                                className={IVICNO_DUGME}
+                                            >
+                                                Imaš blanket?
+                                            </button>
+                                        )}
                                     </li>
                                 ))}
                             </ul>

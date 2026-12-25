@@ -15,6 +15,7 @@ use App\Models\OcenaMaterijala;
 use App\Models\TipMaterijala;
 use App\Models\Korisnik;
 use App\Mail\PrijaviMaterijal;
+use App\Services\FajlMaterijala;
 use Inertia\Inertia;
 
 class KontrolerMaterijala extends Controller
@@ -166,8 +167,8 @@ class KontrolerMaterijala extends Controller
                 'tipMaterijala' => ['required'],
                 'podtipMaterijala' => ['required'],
                 'akademskaGodina' => ['required'],
-                'fajl' => ['required', 'file', 'mimetypes:application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/zip,text/plain,application/vnd.oasis.opendocument.text,image/png,image/jpeg', 'max:51200'],
-            ]);
+                'fajl' => ['required', ...FajlMaterijala::pravila()],
+            ], FajlMaterijala::poruke());
 
             $departman = json_decode($zahtev->input('departman'), true);
             $nivoStudija = json_decode($zahtev->input('nivoStudija'), true);
@@ -261,7 +262,12 @@ class KontrolerMaterijala extends Controller
     {
         try {
             $validiraniPodaci = $zahtev->validate([
-                'naziv'        => ['required', 'string', 'max:255'],
+                // Naziv je i ime fajla na javnom disku, pa ne sme da postane npr. "x.php".
+                'naziv'        => ['required', 'string', 'max:255', function ($polje, $naziv, $odbij) {
+                    if (!FajlMaterijala::bezbedanNaziv((string) $naziv)) {
+                        $odbij('Naziv nije dozvoljen.');
+                    }
+                }],
                 'predmet_id'   => ['required', 'integer'],
                 'podtipMaterijala'              => ['required', 'array'],
                 'podtipMaterijala.podtip_materijala_id' => ['required', 'integer'],

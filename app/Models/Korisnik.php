@@ -150,7 +150,7 @@ class Korisnik extends Authenticatable
 
     public function statusVerifikacije()
     {
-        $trajanje = (int) env('VERIFIKACIJA_TRAJANJE_MESECI', 1);
+        $trajanje = config('auth.verifikacija_meseci');
 
         if (!$this->datum_verifikacije) {
             return [

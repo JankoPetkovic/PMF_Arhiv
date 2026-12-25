@@ -57,7 +57,9 @@ export default function ImportDrive() {
     const { tipoviMaterijala } = usePage().props;
 
     const [korak, setKorak] = useState(1);
-    const [folderInput, setFolderInput] = useState('');
+    // Veza poslata na odobrenje otvara ovu stranicu sa ?folder=…&smer=… (AdminMaterijali).
+    const [upit] = useState(() => new URLSearchParams(window.location.search));
+    const [folderInput, setFolderInput] = useState(upit.get('folder') ?? '');
     const [ucitava, setUcitava] = useState(false);
     const [stavke, setStavke] = useState([]);
     const [predmeti, setPredmeti] = useState([]);
@@ -104,7 +106,11 @@ export default function ImportDrive() {
     // učitaj smerove za izbor
     useEffect(() => {
         ServisSmerova.vratiSmerove({ poStranici: 100 })
-            .then(lista => setSmerovi(Array.isArray(lista) ? lista : []))
+            .then(lista => {
+                const svi = Array.isArray(lista) ? lista : [];
+                setSmerovi(svi);
+                setIzabranSmer(prethodni => prethodni ?? svi.find(s => s.smer_id === Number(upit.get('smer'))) ?? null);
+            })
             .catch(() => setSmerovi([]));
     }, []);
 
