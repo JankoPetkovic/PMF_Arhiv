@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\FajlVecPostoji;
 use App\Models\Materijal;
 use App\Models\Predmet;
 use App\Models\PodtipMaterijala;
@@ -76,7 +77,7 @@ class KontrolerDriveImporta extends Controller
         do {
             $params = [
                 'q'      => "'{$folderId}' in parents and trashed = false",
-                'fields' => 'nextPageToken, files(id, name, mimeType, size)',
+                'fields' => 'nextPageToken, files(id, name, mimeType, size, sha256Checksum)',
                 'pageSize' => 100,
             ];
             if ($pageToken) $params['pageToken'] = $pageToken;
@@ -94,6 +95,7 @@ class KontrolerDriveImporta extends Controller
                         'naziv'    => $fajl->getName(),
                         'velicina' => (int) $fajl->getSize(),
                         'putanja'  => $putanja,
+                        'otisak'   => $fajl->getSha256Checksum(),
                     ];
                 }
             }
@@ -151,6 +153,12 @@ class KontrolerDriveImporta extends Controller
                 ->toArray();
 
             $nazivi = array_column($svi, 'naziv');
+            // Google uz svaki fajl vraća SHA-256, pa se isti sadržaj prepoznaje i pre preuzimanja.
+            $istiSadrzaj = Materijal::saIstimSadrzajem(
+                array_values(array_filter(array_column($svi, 'otisak')))
+            )->groupBy('otisak');
+            $idPredmeta = array_column($predmeti, 'predmet_id');
+
             // Skup postojećih materijala ključevan po "naziv|predmet_id" — duplikat
             // se prepoznaje samo ako se poklope i ime i predmet.
             $postojeci = [];
@@ -158,7 +166,7 @@ class KontrolerDriveImporta extends Controller
                 $postojeci[$m->naziv . '|' . $m->predmet_id] = true;
             }
 
-            $obradjeni = array_map(function ($fajl) use ($predmeti, $postojeci) {
+            $obradjeni = array_map(function ($fajl) use ($predmeti, $postojeci, $istiSadrzaj, $idPredmeta) {
                 $segmenti = $fajl['putanja'] ? explode('/', $fajl['putanja']) : [];
                 $godina   = $this->extractGodina($segmenti);
 
@@ -174,6 +182,14 @@ class KontrolerDriveImporta extends Controller
                 $vecPostoji = $predlozenPredmet
                     && isset($postojeci[$fajl['naziv'] . '|' . $predlozenPredmet['predmet_id']]);
 
+                // Isti sadržaj je duplikat i pod drugim imenom. Kad predmet nije pogođen, dovoljno je
+                // da fajl već stoji na nekom predmetu iz izbora (izabranog smera).
+                $isti = $istiSadrzaj->get($fajl['otisak'] ?? '', collect());
+                $vecPostoji = $vecPostoji || $isti->whereIn(
+                    'predmet_id',
+                    $predlozenPredmet ? [$predlozenPredmet['predmet_id']] : $idPredmeta
+                )->isNotEmpty();
+
                 return [
                     'drive_id'          => $fajl['id'],
                     'naziv'             => $fajl['naziv'],
@@ -182,6 +198,7 @@ class KontrolerDriveImporta extends Controller
                     'predlozena_godina' => $godina,
                     'predlozen_predmet' => $predlozenPredmet,
                     'vec_postoji'       => $vecPostoji,
+                    'vec_objavljen'     => $isti->map->mesto(),
                 ];
             }, $svi);
 
@@ -253,7 +270,12 @@ class KontrolerDriveImporta extends Controller
                 $uspesnih++;
 
             } catch (\Throwable $e) {
-                $gresaka[] = ['naziv' => $stavka['naziv'], 'greska' => $e->getMessage()];
+                $gresaka[] = [
+                    'drive_id' => $stavka['drive_id'],
+                    'naziv' => $stavka['naziv'],
+                    'greska' => $e->getMessage(),
+                    'vec_postoji' => $e instanceof FajlVecPostoji,
+                ];
             } finally {
                 if ($tmpPutanja && file_exists($tmpPutanja)) {
                     @unlink($tmpPutanja);

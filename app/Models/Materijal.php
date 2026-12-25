@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Collection;
+use App\Exceptions\FajlVecPostoji;
 use Carbon\Carbon;
 
 class Materijal extends Model
@@ -27,7 +29,7 @@ class Materijal extends Model
     const UPDATED_AT = NULL;
     const DELETED_AT = 'datum_brisanja';
 
-    protected $fillable = ['naziv', 'predmet_id','podtip_materijala_id', 'skolska_godina', 'korisnik_id', 'datum_dodavanja'];
+    protected $fillable = ['naziv', 'predmet_id','podtip_materijala_id', 'skolska_godina', 'korisnik_id', 'datum_dodavanja', 'otisak'];
 
     public function podtipMaterijala(){
         return $this->belongsTo(PodTipMaterijala::class, 'podtip_materijala_id', 'podtip_materijala_id');
@@ -62,6 +64,51 @@ class Materijal extends Model
         $putanja = strtolower(str_replace(' ', '_', $putanja));
         $putanja = $putanja . $this->naziv;
         return $putanja;
+    }
+
+    /** Isti sadržaj uvek daje isti otisak, bez obzira na naziv fajla. */
+    public static function otisakFajla(string $putanja): string
+    {
+        return hash_file('sha256', $putanja);
+    }
+
+    /**
+     * Objavljeni materijali sa istim sadržajem. Red čiji fajl ne postoji na disku se preskače,
+     * da propao upis ne bi zauvek sprečio da se isti fajl ponovo doda.
+     *
+     * @param string|list<string> $otisci
+     */
+    public static function saIstimSadrzajem(string|array $otisci): Collection
+    {
+        return self::with(['predmet.smer.departman', 'predmet.smer.nivoStudija', 'podtipMaterijala.tip'])
+            ->whereIn('otisak', (array) $otisci)
+            ->orderBy('materijal_id')
+            ->get()
+            ->filter(fn (self $materijal) => Storage::disk('public')->exists($materijal->vratiPutanju()))
+            ->values();
+    }
+
+    /** @throws FajlVecPostoji ako je isti fajl već objavljen na tom predmetu */
+    public static function proveriDaNePostoji(string $otisak, int $predmetId): void
+    {
+        $postojeci = self::saIstimSadrzajem($otisak)->firstWhere('predmet_id', $predmetId);
+        if ($postojeci) {
+            throw new FajlVecPostoji($postojeci);
+        }
+    }
+
+    /** Gde se materijal nalazi; za link ka već postojećem fajlu. */
+    public function mesto(): array
+    {
+        return [
+            'materijal_id' => $this->materijal_id,
+            'naziv' => $this->naziv,
+            'predmet_id' => $this->predmet_id,
+            'predmet' => $this->predmet->naziv,
+            'smer' => $this->predmet->smer->naziv_smera,
+            'podtip' => $this->podtipMaterijala->naziv,
+            'skolska_godina' => $this->skolska_godina,
+        ];
     }
 
     /**
@@ -235,8 +282,12 @@ class Materijal extends Model
         ];
     }
 
+    /** @throws FajlVecPostoji ako je isti fajl već objavljen na tom predmetu */
     public static function kreirajMaterijal($fajl, $departman, $nivoStudija, $smer, $godina, $predmet, $tipMaterijala, $podtipMaterijala, $akademskaGodina, $korisnikId){
         $nazivFajla = $fajl->getClientOriginalName();
+        $otisak = self::otisakFajla($fajl->getRealPath());
+        self::proveriDaNePostoji($otisak, (int) $predmet['predmet_id']);
+
         $putanja = "{$departman['naziv']}/{$nivoStudija['nivo_studija']}/{$smer['naziv_smera']}/{$godina['naziv']}/{$predmet['naziv']}/{$tipMaterijala['naziv']}/{$podtipMaterijala['naziv']}/{$akademskaGodina}";
         $putanja = strtolower(preg_replace('/\s+/', '_', $putanja));
 
@@ -250,6 +301,7 @@ class Materijal extends Model
             'podtip_materijala_id' => $podtipMaterijala['podtip_materijala_id'],
             'skolska_godina' => $akademskaGodina,
             'korisnik_id' => $korisnikId,
+            'otisak' => $otisak,
         ]);
 
         $imeFajla = $materijal->materijal_id . '_' . $nazivFajla;
@@ -294,6 +346,9 @@ class Materijal extends Model
             $korisnik->datum_verifikacije &&
             $korisnik->datum_verifikacije->gt(now()->subMonths(config('auth.verifikacija_meseci')))
         ) {
+            // Isti fajl sme da stoji i na drugom predmetu; onome ko objavljuje se samo kaže gde.
+            $naDrugimPredmetima = self::saIstimSadrzajem(self::otisakFajla($fajl->getRealPath()));
+
             $putanjaKreiranogMaterijala = Materijal::kreirajMaterijal(
                 $fajl, $departman, $nivoStudija, $smer, $godina, $predmet, $tipMaterijala, $podtipMaterijala, $akademskaGodina, $korisnik->korisnik_id
             );
@@ -301,6 +356,7 @@ class Materijal extends Model
             return response()->json([
                 'message' => 'Fajl uspešno sačuvan.',
                 'putanja' => $putanjaKreiranogMaterijala,
+                'na_drugim_predmetima' => $naDrugimPredmetima->map->mesto(),
             ], 200);
         }
 

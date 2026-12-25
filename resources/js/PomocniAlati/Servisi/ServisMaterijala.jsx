@@ -25,9 +25,15 @@ export default class ServisMaterijala {
         }
     }
 
+    // Bez poruka o grešci i praznom rezultatu; za spisak postojećih u formi za slanje.
+    static async vratiPostojece(filteri){
+        return (await axios.get('/materijali', { params: filteri })).data;
+    }
+
     // Objava i slanje ne prikazuju grešku ovde: forma je ispisuje uz fajl na koji se odnosi.
+    // Vraća { na_drugim_predmetima }: gde isti fajl već stoji.
     static async sacuvajMaterijal(podaci){
-        await axios.post('/materijali', podaci);
+        return (await axios.post('/materijali', podaci)).data;
     }
 
     // Bez verifikovanog naloga materijal ide na odobrenje.

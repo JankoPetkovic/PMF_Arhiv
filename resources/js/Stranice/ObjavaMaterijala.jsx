@@ -1,5 +1,6 @@
 import CustomSelect from "../Komponente/Alati/CustomSelect";
 import FajlUploader from "../Komponente/Alati/FajlUploader";
+import PostojeciMaterijali from "../Komponente/PostojeciMaterijali";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
 import TipToastNotifikacije from "../PomocniAlati/TipToastNotifikacije";
 import ServisMaterijala from "../PomocniAlati/Servisi/ServisMaterijala";
@@ -100,7 +101,7 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga, otvoriRegistraci
 
     const azurirajNaziv = (id, noviNaziv) =>
         podesiStavkeFajlova(prev =>
-            prev.map(s => s.id === id ? { ...s, naziv: noviNaziv, greska: null } : s)
+            prev.map(s => s.id === id ? { ...s, naziv: noviNaziv, greska: null, postojeci: null } : s)
         );
 
     const problemStavke = (stavka) => imaNedozvoljeneKaraktere(stavka.naziv)
@@ -257,15 +258,17 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga, otvoriRegistraci
 
         // Neuspeli fajlovi ostaju u formi, svaki sa svojim razlogom; uspeli se sklanjaju da se ne pošalju dvaput.
         const neuspeli = [];
+        const naDrugimPredmetima = new Set();
         let prekid = null;
         for (const [i, stavka] of stavkeFajlova.entries()) {
             if (prekid) { neuspeli.push({ ...stavka, greska: prekid }); continue; }
             podesiUploadBrojac(i + 1);
             try {
-                await posaljiFajl(stavka);
+                const odgovor = await posaljiFajl(stavka);
+                odgovor?.na_drugim_predmetima?.forEach((m) => naDrugimPredmetima.add(`${m.predmet} (${m.smer})`));
             } catch (greska) {
                 const razlog = razlogGreske(greska);
-                neuspeli.push({ ...stavka, greska: razlog });
+                neuspeli.push({ ...stavka, greska: razlog, postojeci: greska.response?.data?.postojeci });
                 if (prekidaSlanje(greska)) prekid = razlog;
             }
         }
@@ -289,6 +292,9 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga, otvoriRegistraci
                 uspesnih === 1 ? 'Materijal je uspešno objavljen' : `Uspešno objavljeno materijala: ${uspesnih}`,
                 TipToastNotifikacije.Uspesno
             );
+            if (naDrugimPredmetima.size > 0) {
+                prikaziToastNotifikaciju(`Isti fajl već postoji i ovde: ${[...naDrugimPredmetima].join(', ')}`, TipToastNotifikacije.Info);
+            }
             objaviPromenuMaterijala();
             router.reload();
         }
@@ -360,6 +366,19 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga, otvoriRegistraci
                                         {formatirajVelicinu(stavka.fajl.size)}
                                         {nevalidan && (
                                             <span className="font-bold text-greska"> · {problem}</span>
+                                        )}
+                                        {stavka.postojeci && (
+                                            <>
+                                                {' '}
+                                                <a
+                                                    href={`/materijal/${stavka.postojeci.materijal_id}`}
+                                                    target="_blank"
+                                                    rel="noopener noreferrer"
+                                                    className="inline-block py-2 font-bold text-veza underline"
+                                                >
+                                                    Pogledaj postojeći
+                                                </a>
+                                            </>
                                         )}
                                     </p>
                                 </div>
@@ -568,6 +587,15 @@ export default function ObjavaMaterijala({ podesiPrikazDialoga, otvoriRegistraci
                 tooltipTekst="Izaberi tip materijala!"
                 obaveznoPolje={verifikovan && imaFajlova}
             />
+
+            {imaFajlova && !urediSmer && (
+                <PostojeciMaterijali
+                    predmetId={izabraniPredmet?.predmet_id}
+                    skolskaGodina={izabranaSkolskaGodina?.naziv}
+                    tipId={izabraniTipMaterijala?.tip_materijala_id}
+                    podtipId={izabraniPodTipMaterijala?.podtip_materijala_id}
+                />
+            )}
 
             <p className="text-sitno text-tekst-2">{imaFajlova ? 'Izbor važi za sve fajlove koje šalješ.' : 'Uz link je dovoljan smer.'}</p>
             <p className="text-sitno text-tekst-2">

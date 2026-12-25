@@ -16,6 +16,7 @@ use App\Models\TipMaterijala;
 use App\Models\Korisnik;
 use App\Mail\PrijaviMaterijal;
 use App\Services\FajlMaterijala;
+use App\Exceptions\FajlVecPostoji;
 use Inertia\Inertia;
 
 class KontrolerMaterijala extends Controller
@@ -212,6 +213,8 @@ class KontrolerMaterijala extends Controller
                 $fajl
             );
 
+        } catch (FajlVecPostoji $e) {
+            return $e->render();
         } catch (\Illuminate\Validation\ValidationException $e) {
             return response()->json([
                 'message' => 'Neispravni podaci.',

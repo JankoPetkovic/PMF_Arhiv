@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { usePage, router } from "@inertiajs/react";
 import Navbar from "../Komponente/Alati/Navbar";
 import CustomSelect from "../Komponente/Alati/CustomSelect";
+import { SpisakMaterijala } from "../Komponente/PostojeciMaterijali";
 import ServisDriveImporta from "../PomocniAlati/Servisi/ServisDriveImporta";
 import ServisPodtipovaMaterijala from "../PomocniAlati/Servisi/ServisPodtipovaMaterijala";
 import ServisSmerova from "../PomocniAlati/Servisi/ServisSmerova";
@@ -135,6 +136,7 @@ export default function ImportDrive() {
                 skolskaGodina: null,
                 izabrana: false,
                 vecPostoji: f.vec_postoji || false,
+                vecObjavljen: f.vec_objavljen,
             })));
             setStranica(0);
             setKorak(2);
@@ -187,6 +189,7 @@ export default function ImportDrive() {
         let ukupnoUspesnih = 0;
         let sveGreske = [];
         const uvezeniIds = [];
+        const duplikatiIds = new Set();
 
         for (let i = 0; i < stavkeZaUvoz.length; i += BATCH_VELICINA) {
             const batch = stavkeZaUvoz.slice(i, i + BATCH_VELICINA);
@@ -200,15 +203,21 @@ export default function ImportDrive() {
                 })));
                 ukupnoUspesnih += rez.uspesnih;
                 sveGreske = [...sveGreske, ...rez.gresaka];
-                const greskeNazivi = new Set(rez.gresaka.map(g => g.naziv));
-                batch.forEach(s => { if (!greskeNazivi.has(s.naziv)) uvezeniIds.push(s.id); });
+                const greske = new Map(rez.gresaka.map(g => [g.drive_id, g]));
+                batch.forEach(s => {
+                    const greska = greske.get(s.drive_id);
+                    if (!greska) uvezeniIds.push(s.id);
+                    else if (greska.vec_postoji) duplikatiIds.add(s.id);
+                });
             } catch (_) {}
             setUvozBrojac({ obradjeno: Math.min(i + BATCH_VELICINA, stavkeZaUvoz.length), ukupno: stavkeZaUvoz.length });
         }
 
         // ukloni uspešno uvezene fajlove iz liste da se ne uvezu ponovo
         const uvezeniSet = new Set(uvezeniIds);
-        setStavke(prev => prev.filter(s => !uvezeniSet.has(s.id)));
+        setStavke(prev => prev
+            .filter(s => !uvezeniSet.has(s.id))
+            .map(s => duplikatiIds.has(s.id) ? { ...s, vecPostoji: true, izabrana: false } : s));
 
         setRezultati({ uspesnih: ukupnoUspesnih, gresaka: sveGreske });
         setUvoziPodatke(false);
@@ -603,6 +612,16 @@ function StavkaUvoza({ stavka, predmeti, tipoviMaterijala, skolskeGodine, onAzur
                     </Tooltip>
                 )}
             </div>
+
+            {stavka.vecObjavljen.length > 0 && (
+                <div className="text-sitno">
+                    <p className="font-bold text-greska">Isti fajl je već u arhivi:</p>
+                    <SpisakMaterijala
+                        materijali={stavka.vecObjavljen}
+                        opis={(m) => `${m.smer}, ${m.predmet}, ${m.podtip}, ${m.skolska_godina}`}
+                    />
+                </div>
+            )}
 
             {stavka.izabrana && (
                 <div className="grid gap-2 pt-1 sm:grid-cols-2 lg:grid-cols-4">

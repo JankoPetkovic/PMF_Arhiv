@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\FajlVecPostoji;
 use App\Mail\MaterijalObjavljen;
 use App\Models\Korisnik;
+use App\Models\Materijal;
 use App\Models\PoslatiMaterijal;
 use App\Models\Predmet;
 use App\Models\TipMaterijala;
@@ -63,6 +65,16 @@ class KontrolerPoslatihMaterijala extends Controller
             return response()->json(['message' => 'Trenutno previše materijala čeka pregled. Pokušaj ponovo sutra.'], 503);
         }
 
+        // Isti fajl za isti predmet se ne prima dvaput, ni kad je već objavljen ni kad još čeka.
+        $otisak = null;
+        if ($fajl) {
+            $otisak = Materijal::otisakFajla($fajl->getRealPath());
+            Materijal::proveriDaNePostoji($otisak, (int) $podaci['predmet_id']);
+            if (PoslatiMaterijal::where('otisak', $otisak)->where('predmet_id', $podaci['predmet_id'])->exists()) {
+                throw new FajlVecPostoji();
+            }
+        }
+
         unset($podaci['fajl']);
         $poslati = PoslatiMaterijal::create($podaci + [
             'korisnik_id' => Auth::id(),
@@ -71,6 +83,7 @@ class KontrolerPoslatihMaterijala extends Controller
             'vrsta_fajla' => $fajl->getMimeType(),
             'velicina' => $fajl->getSize(),
             'putanja' => $fajl->store('na-cekanju', 'local'),
+            'otisak' => $otisak,
         ] : []));
 
         if (!Auth::check()) {
@@ -86,33 +99,36 @@ class KontrolerPoslatihMaterijala extends Controller
         $tipoviMaterijala = TipMaterijala::all();
         $tipovi = $tipoviMaterijala->pluck('naziv', 'tip_materijala_id');
 
+        $poslati = PoslatiMaterijal::with(['smer.departman', 'smer.nivoStudija', 'predmet', 'podtipMaterijala', 'korisnik'])
+            ->orderBy('poslati_materijal_id')->limit(100)->get();
+        $objavljeni = Materijal::saIstimSadrzajem($poslati->pluck('otisak')->filter()->values()->all())->groupBy('otisak');
+
         return Inertia::render('AdminMaterijali', [
             'tipoviMaterijala' => $tipoviMaterijala,
-            'poslati' => PoslatiMaterijal::with(['smer.departman', 'smer.nivoStudija', 'predmet', 'podtipMaterijala', 'korisnik'])
-                ->orderBy('poslati_materijal_id')->limit(100)->get()
-                ->map(fn (PoslatiMaterijal $p) => [
-                    'id' => $p->poslati_materijal_id,
-                    'naziv' => $p->naziv,
-                    'velicina' => $p->velicina,
-                    'veza' => $p->veza,
-                    'poslato' => $p->poslato?->toIso8601String(),
-                    'posiljalac' => $p->korisnik && !$p->korisnik->jeObrisan()
-                        ? "{$p->korisnik->ime} {$p->korisnik->prezime} ({$p->korisnik->email})" : null,
-                    'slika' => str_starts_with((string) $p->vrsta_fajla, 'image/') && in_array($p->vrsta_fajla, self::ZA_PREGLED, true),
-                    'smer' => $p->smer ? [
-                        'smer_id' => $p->smer->smer_id,
-                        'naziv_smera' => $p->smer->naziv_smera,
-                        'departman' => $p->smer->departman->naziv,
-                        'nivo_studija' => $p->smer->nivoStudija->nivo_studija,
-                        'nivo_studija_id' => $p->smer->nivo_studija_id,
-                    ] : null,
-                    'predmet_id' => $p->predmet_id,
-                    'godina' => $p->predmet?->godina,
-                    'predmet' => $p->predmet?->naziv,
-                    'tip' => $tipovi[$p->tip_materijala_id] ?? $p->podtipMaterijala?->tip?->naziv,
-                    'podtip' => $p->podtipMaterijala?->naziv,
-                    'skolska_godina' => $p->skolska_godina,
-                ]),
+            'poslati' => $poslati->map(fn (PoslatiMaterijal $p) => [
+                'id' => $p->poslati_materijal_id,
+                'naziv' => $p->naziv,
+                'velicina' => $p->velicina,
+                'veza' => $p->veza,
+                'poslato' => $p->poslato?->toIso8601String(),
+                'posiljalac' => $p->korisnik && !$p->korisnik->jeObrisan()
+                    ? "{$p->korisnik->ime} {$p->korisnik->prezime} ({$p->korisnik->email})" : null,
+                'slika' => str_starts_with((string) $p->vrsta_fajla, 'image/') && in_array($p->vrsta_fajla, self::ZA_PREGLED, true),
+                'smer' => $p->smer ? [
+                    'smer_id' => $p->smer->smer_id,
+                    'naziv_smera' => $p->smer->naziv_smera,
+                    'departman' => $p->smer->departman->naziv,
+                    'nivo_studija' => $p->smer->nivoStudija->nivo_studija,
+                    'nivo_studija_id' => $p->smer->nivo_studija_id,
+                ] : null,
+                'predmet_id' => $p->predmet_id,
+                'godina' => $p->predmet?->godina,
+                'predmet' => $p->predmet?->naziv,
+                'tip' => $tipovi[$p->tip_materijala_id] ?? $p->podtipMaterijala?->tip?->naziv,
+                'podtip' => $p->podtipMaterijala?->naziv,
+                'skolska_godina' => $p->skolska_godina,
+                'vec_objavljen' => $objavljeni->get($p->otisak, collect())->map->mesto(),
+            ]),
         ]);
     }
 

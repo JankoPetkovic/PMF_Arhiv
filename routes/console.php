@@ -4,8 +4,11 @@ use Illuminate\Foundation\Inspiring;
 use App\Services\IspitniRok;
 use App\Mail\KalendarIstice;
 use App\Models\Korisnik;
+use App\Models\Materijal;
+use App\Models\PoslatiMaterijal;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
 
@@ -64,3 +67,62 @@ Artisan::command('rokovi:podsetnik {--datum= : "danas" za testiranje, Y-m-d} {--
     return 0;
 })->purpose('Šalje adminima podsetnik da unesu novi akademski kalendar');
 
+// Otisak (SHA-256) za fajlove dodate pre nego što se računao pri upisu, pa spisak duplikata. Ništa ne briše.
+// Pokreće se jednom posle postavljanja; ponovno pokretanje obrađuje samo ono što je ostalo bez otiska.
+Artisan::command('materijali:otisci', function () {
+    $izracunato = 0;
+    $bezFajla = [];
+
+    $obradi = function ($upit, string $disk, callable $putanja, callable $oznaka) use (&$izracunato, &$bezFajla) {
+        $upit->whereNull('otisak')->chunkById(100, function ($redovi) use ($disk, $putanja, $oznaka, &$izracunato, &$bezFajla) {
+            foreach ($redovi as $red) {
+                if (!Storage::disk($disk)->exists($putanja($red))) {
+                    $bezFajla[] = $oznaka($red);
+                    continue;
+                }
+                $red->otisak = Materijal::otisakFajla(Storage::disk($disk)->path($putanja($red)));
+                $red->save();
+                $izracunato++;
+            }
+        });
+    };
+    $obradi(
+        Materijal::with(['predmet.smer.departman', 'predmet.smer.nivoStudija', 'podtipMaterijala.tip']),
+        'public',
+        fn (Materijal $m) => $m->vratiPutanju(),
+        fn (Materijal $m) => "materijal {$m->materijal_id}: {$m->naziv}"
+    );
+    $obradi(
+        PoslatiMaterijal::whereNotNull('putanja'),
+        'local',
+        fn (PoslatiMaterijal $p) => $p->putanja,
+        fn (PoslatiMaterijal $p) => "na čekanju {$p->poslati_materijal_id}: {$p->naziv}"
+    );
+
+    $this->info("Izračunato otisaka: {$izracunato}.");
+    if ($bezFajla) {
+        $this->warn('U bazi postoje, ali fajla nema na disku: ' . count($bezFajla));
+        foreach ($bezFajla as $red) {
+            $this->line("  {$red}");
+        }
+    }
+
+    $ponovljeni = Materijal::whereNotNull('otisak')->groupBy('otisak')->havingRaw('COUNT(*) > 1')->pluck('otisak')->all();
+    $grupe = Materijal::saIstimSadrzajem($ponovljeni)->groupBy('otisak')->filter(fn ($grupa) => $grupa->count() > 1);
+    [$istiPredmet, $razniPredmeti] = $grupe->partition(fn ($grupa) => $grupa->pluck('predmet_id')->duplicates()->isNotEmpty());
+
+    foreach ([
+        'Isti fajl više puta na istom predmetu (višak može da se obriše)' => $istiPredmet,
+        'Isti fajl samo na različitim predmetima (možda namerno)' => $razniPredmeti,
+    ] as $naslov => $spisak) {
+        $this->newLine();
+        $this->info("{$naslov}: {$spisak->count()}");
+        foreach ($spisak->values() as $i => $grupa) {
+            $this->line('  ' . ($i + 1) . '.');
+            foreach ($grupa as $m) {
+                $mesto = $m->mesto();
+                $this->line("    {$mesto['naziv']} | {$mesto['smer']} / {$mesto['predmet']} / {$mesto['podtip']} / {$mesto['skolska_godina']} | " . url("/materijal/{$m->materijal_id}"));
+            }
+        }
+    }
+})->purpose('Računa otiske starih fajlova i ispisuje duplikate');

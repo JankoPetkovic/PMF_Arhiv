@@ -3,6 +3,7 @@ import { Link, router, usePage } from "@inertiajs/react";
 import axios from "axios";
 import Navbar from "../Komponente/Alati/Navbar";
 import CustomSelect from "../Komponente/Alati/CustomSelect";
+import PostojeciMaterijali, { SpisakMaterijala } from "../Komponente/PostojeciMaterijali";
 import { koristiGlobalniKontekst } from "../Konteksti";
 import { useMetapodaciMaterijala } from "../PomocniAlati/Hooks/useMetapodaciMaterijala";
 import { prikaziToastNotifikaciju } from "../PomocniAlati/ToastNotifikacijaServis";
@@ -49,6 +50,14 @@ function FormaObjave({ poslati, radi, objavi }) {
             <CustomSelect klase="w-full min-w-0" labela="Tip materijala" opcije={podaci.dostupniTipoviMaterijala || []} vrednost={m.izabraniTip} podesiSelektovaneOpcije={m.podesiIzabraniTip} />
             <CustomSelect klase="w-full min-w-0" labela="Podtip materijala" opcije={m.dostupniPodtipovi} vrednost={m.izabraniPodtip} podesiSelektovaneOpcije={m.podesiIzabraniPodtip} zakljucana={!m.izabraniTip?.tip_materijala_id || m.ucitavaPodtipove} tooltipTekst="Izaberi tip materijala!" />
             <CustomSelect klase="w-full min-w-0" labela="Akademska godina" opcije={m.dostupneSkolskeGodine} vrednost={m.izabranaSkolskaGodina} podesiSelektovaneOpcije={m.podesiIzabranaSkolskaGodinu} />
+            <div className="sm:col-span-2">
+                <PostojeciMaterijali
+                    predmetId={m.izabraniPredmet?.predmet_id}
+                    skolskaGodina={m.izabranaSkolskaGodina?.naziv}
+                    tipId={m.izabraniTip?.tip_materijala_id}
+                    podtipId={m.izabraniPodtip?.podtip_materijala_id}
+                />
+            </div>
             <button type="submit" disabled={!spremno || radi} aria-busy={radi} className={`${GLAVNO_DUGME} sm:col-span-2 sm:justify-self-start`}>
                 {radi ? 'Objavljujem…' : 'Odobri i objavi'}
             </button>
@@ -94,6 +103,20 @@ function Poslati({ poslati, ukloniSaSpiska }) {
                     {poslati.naziv && ` · ${velicina(poslati.velicina)}`}
                 </p>
             </div>
+
+            {poslati.vec_objavljen.length > 0 && (
+                <div className="rounded-polje border-2 border-greska p-3">
+                    <p className="font-bold text-greska">
+                        {poslati.vec_objavljen.some((m) => m.predmet_id === poslati.predmet_id)
+                            ? 'Isti fajl je već objavljen na ovom predmetu'
+                            : 'Isti fajl je već objavljen na drugom predmetu'}
+                    </p>
+                    <SpisakMaterijala
+                        materijali={poslati.vec_objavljen}
+                        opis={(m) => `${m.smer}, ${m.predmet}, ${m.podtip}, ${m.skolska_godina}`}
+                    />
+                </div>
+            )}
 
             {poslati.slika && otvoreno && (
                 <img src={`${adresa}/fajl`} alt={`Pregled: ${poslati.naziv}`} className="max-h-[70vh] w-full rounded-polje bg-staklo object-contain" />

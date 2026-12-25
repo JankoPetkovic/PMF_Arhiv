@@ -59,6 +59,7 @@ export function razlogGreske(greska) {
     switch (odgovor.status) {
         case 401:
         case 419: return 'Prijava je istekla. Prijavi se ponovo u novoj kartici, pa ovde pokušaj opet.';
+        case 409: return odgovor.data?.message ?? 'Ovaj fajl već postoji.';
         case 413: return 'Fajl je prevelik za server.';
         case 422: return prvaGreska ?? 'Server nije prihvatio podatke.';
         case 429: return 'Previše slanja odjednom. Sačekaj minut, pa pokušaj ponovo.';
