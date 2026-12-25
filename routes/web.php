@@ -23,6 +23,7 @@ use App\Http\Controllers\KontrolerDonacija;
 use App\Http\Controllers\KontrolerAnalitike;
 use App\Http\Controllers\KontrolerKalendara;
 use App\Http\Controllers\KontrolerPoslatihMaterijala;
+use App\Http\Controllers\KontrolerDuplikata;
 
 //Kontroler pocetne stranice
 Route::get('/', [KontrolerPocetneStranice::class, 'index'])->name('home');
@@ -88,6 +89,9 @@ Route::get('/admin/materijali', [KontrolerPoslatihMaterijala::class, 'index'])->
 Route::get('/admin/materijali/{id}/fajl', [KontrolerPoslatihMaterijala::class, 'fajl'])->where('id', '[0-9]+');
 Route::post('/admin/materijali/{id}/objavi', [KontrolerPoslatihMaterijala::class, 'odobri'])->where('id', '[0-9]+');
 Route::delete('/admin/materijali/{id}', [KontrolerPoslatihMaterijala::class, 'ukloni'])->where('id', '[0-9]+');
+// Isti fajlovi objavljeni više puta: samo admin, svima ostalima 404.
+Route::get('/admin/duplikati', [KontrolerDuplikata::class, 'index'])->name('admin.duplikati');
+Route::post('/admin/duplikati/obrisi', [KontrolerDuplikata::class, 'obrisi']);
 
 //Kontroler Korisnika
 Route::get('korisnik/registracija', [KontrolerKorisnika::class, 'create'])->name('korisnik.create');

@@ -148,6 +148,84 @@ class DuplikatiMaterijalaTest extends TestCase
         $this->assertSame(2, Materijal::count());
     }
 
+    private function obrisi(Materijal ...$materijali)
+    {
+        return $this->postJson('/admin/duplikati/obrisi', ['materijali' => array_map(fn ($m) => $m->materijal_id, $materijali)]);
+    }
+
+    public function test_stranicu_duplikata_vidi_samo_admin(): void
+    {
+        $materijal = $this->stari('x');
+        foreach ([null, Korisnik::factory()->gost()->create()] as $korisnik) {
+            if ($korisnik) {
+                $this->actingAs($korisnik);
+            }
+            $this->get('/admin/duplikati')->assertNotFound();
+            $this->obrisi($materijal)->assertNotFound();
+        }
+        $this->assertSame(1, Materijal::count());
+    }
+
+    public function test_grupe_duplikata_i_predlog_sta_je_visak(): void
+    {
+        $deljen = [$this->stari('deljeno'), $this->stari('deljeno', $this->drugi)];
+        $isti = [$this->stari('isto'), $this->stari('isto'), $this->stari('isto', $this->drugi)];
+        $this->stari('jedinstveno');
+        Materijal::factory()->create(); // bez fajla
+        Artisan::call('materijali:otisci');
+        \App\Models\Komentar::create([
+            'materijal_id' => $isti[1]->materijal_id, 'korisnik_id' => $isti[1]->korisnik_id, 'telo' => 'Hvala', 'datum' => now(),
+        ]);
+
+        $this->actingAs(Korisnik::factory()->admin()->create())->get('/admin/duplikati')
+            ->assertInertia(fn (Assert $s) => $s
+                ->component('AdminDuplikati', false)
+                ->has('grupe', 2)
+                ->where('neuporedjenih', 1)
+                ->where('grupe.0.isti_predmet', true)
+                ->has('grupe.0.materijali', 3)
+                // Ostaje kopija sa komentarom, iako je novija; kopija na drugom predmetu nije višak.
+                ->where('grupe.0.materijali.0.visak', true)
+                ->where('grupe.0.materijali.1.visak', false)
+                ->where('grupe.0.materijali.1.komentara', 1)
+                ->where('grupe.0.materijali.2.visak', false)
+                ->where('grupe.1.isti_predmet', false)
+                ->where('grupe.1.materijali.0.materijal_id', $deljen[0]->materijal_id)
+                ->where('grupe.1.materijali.0.visak', false)
+                ->where('grupe.1.materijali.1.visak', false));
+    }
+
+    public function test_brisu_se_samo_izabrane_kopije_i_bar_jedna_ostaje(): void
+    {
+        [$a, $b, $c] = [$this->stari('isto'), $this->stari('isto'), $this->stari('isto')];
+        [$d, $e] = [$this->stari('drugo'), $this->stari('drugo')];
+        Artisan::call('materijali:otisci');
+        $this->actingAs(Korisnik::factory()->admin()->create());
+
+        // Jedna grupa bi ostala prazna, pa se ne briše ništa ni iz druge.
+        $this->obrisi($a, $d, $e)->assertStatus(422);
+        $this->assertSame(5, Materijal::count());
+
+        $this->obrisi($a, $c, $d)->assertOk()->assertJsonCount(3, 'obrisani');
+        $this->assertEqualsCanonicalizing([$b->materijal_id, $e->materijal_id], Materijal::pluck('materijal_id')->all());
+        $this->obrisi($b)->assertStatus(422);
+
+        // Kopija čiji fajl ne postoji ne računa se kao ona koja ostaje.
+        $f = $this->stari('drugo');
+        Artisan::call('materijali:otisci');
+        Storage::disk('public')->delete($f->vratiPutanju());
+        $this->obrisi($e)->assertStatus(422);
+        $this->assertSame(3, Materijal::count());
+    }
+
+    public function test_materijal_bez_otiska_se_ne_brise_kao_duplikat(): void
+    {
+        $materijal = $this->stari('x');
+        $this->actingAs(Korisnik::factory()->admin()->create());
+        $this->obrisi($materijal)->assertStatus(422);
+        $this->assertSame(1, Materijal::count());
+    }
+
     /** Uvoz bez pravog Google Drive-a: spisak fajlova i sadržaj zadaje test. */
     private function veziDrive(array $fajlovi, string $sadrzaj = ''): void
     {

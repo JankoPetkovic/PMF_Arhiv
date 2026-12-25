@@ -7,7 +7,7 @@ import { FaRegUserCircle } from "react-icons/fa";
 import { MdLogout, MdContrast } from "react-icons/md";
 import Dialog from "../Dialog";
 import ObjavaMaterijala from "../../Stranice/ObjavaMaterijala";
-import { FaUpload, FaInbox, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar, FaCalendarAlt } from "react-icons/fa";
+import { FaUpload, FaInbox, FaClone, FaGoogleDrive, FaUsersCog, FaHeart, FaChartBar, FaCalendarAlt } from "react-icons/fa";
 import { BiSupport } from "react-icons/bi";
 import VerifikacijaDialog from "../VerifikacijaDialog"
 import PrijaviProblem from "./PrijaviProblem";
@@ -101,6 +101,12 @@ export default function Navbar({ smerovi })
             oznaka: brojPoslatihMaterijala || null,
             opisOznake: 'na čekanju',
             klik: () => router.visit('/admin/materijali'),
+        },
+        jeAdmin && {
+            natpis: 'Duplikati',
+            Ikonica: FaClone,
+            boja: 'bg-akcija-objavi',
+            klik: () => router.visit('/admin/duplikati'),
         },
         jeAdmin && {
             natpis: 'Drive import',

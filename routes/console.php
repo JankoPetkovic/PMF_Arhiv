@@ -67,7 +67,8 @@ Artisan::command('rokovi:podsetnik {--datum= : "danas" za testiranje, Y-m-d} {--
     return 0;
 })->purpose('Šalje adminima podsetnik da unesu novi akademski kalendar');
 
-// Otisak (SHA-256) za fajlove dodate pre nego što se računao pri upisu, pa spisak duplikata. Ništa ne briše.
+// Otisak (SHA-256) za fajlove dodate pre nego što se računao pri upisu, pa spisak duplikata. Ništa ne briše;
+// šta ostaje bira se na /admin/duplikati.
 // Pokreće se jednom posle postavljanja; ponovno pokretanje obrađuje samo ono što je ostalo bez otiska.
 Artisan::command('materijali:otisci', function () {
     $izracunato = 0;
@@ -107,9 +108,7 @@ Artisan::command('materijali:otisci', function () {
         }
     }
 
-    $ponovljeni = Materijal::whereNotNull('otisak')->groupBy('otisak')->havingRaw('COUNT(*) > 1')->pluck('otisak')->all();
-    $grupe = Materijal::saIstimSadrzajem($ponovljeni)->groupBy('otisak')->filter(fn ($grupa) => $grupa->count() > 1);
-    [$istiPredmet, $razniPredmeti] = $grupe->partition(fn ($grupa) => $grupa->pluck('predmet_id')->duplicates()->isNotEmpty());
+    [$istiPredmet, $razniPredmeti] = Materijal::grupeDuplikata()->partition(fn ($grupa) => $grupa->pluck('predmet_id')->duplicates()->isNotEmpty());
 
     foreach ([
         'Isti fajl više puta na istom predmetu (višak može da se obriše)' => $istiPredmet,

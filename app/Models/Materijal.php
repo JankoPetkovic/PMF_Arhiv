@@ -88,6 +88,14 @@ class Materijal extends Model
             ->values();
     }
 
+    /** Objavljeni materijali koji imaju bar još jednu kopiju, grupisani po otisku. */
+    public static function grupeDuplikata(): Collection
+    {
+        $ponovljeni = self::whereNotNull('otisak')->groupBy('otisak')->havingRaw('COUNT(*) > 1')->pluck('otisak')->all();
+
+        return self::saIstimSadrzajem($ponovljeni)->groupBy('otisak')->filter(fn ($grupa) => $grupa->count() > 1);
+    }
+
     /** @throws FajlVecPostoji ako je isti fajl već objavljen na tom predmetu */
     public static function proveriDaNePostoji(string $otisak, int $predmetId): void
     {
